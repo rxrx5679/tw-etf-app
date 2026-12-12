@@ -293,6 +293,38 @@ def src_tdcc(tdcc, codes):
         put_series(tdcc, c, [d, int(total_people), int(p400), round(r400, 2), int(p1000), round(r1000, 2), round(small, 2)], keep=110)
 
 
+def src_yearend(state, codesL, codesO):
+    """closing price on the last trading day of each past year (for 整年殖利率)"""
+    ye = state["meta"].setdefault("yearend", {})
+    this = dt.date.today().year
+    for y in range(this - 6, this):
+        if str(y) in ye.get("_done", []):
+            continue
+        got = False
+        for day in range(31, 22, -1):
+            d = dt.date(y, 12, day)
+            if d.weekday() >= 5:
+                continue
+            j = jget(f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={d:%Y%m%d}&type=0099P&response=json", gap=3)
+            rows = []
+            if j and j.get("stat") == "OK":
+                for t in j.get("tables", []):
+                    if "ETF" in (t.get("title") or "") and t.get("data"):
+                        f = t["fields"]
+                        rows += [(r[f.index("證券代號")].strip(), num(r[f.index("收盤價")])) for r in t["data"]]
+            j2 = jget(f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={d:%Y/%m/%d}&type=EW&response=json", gap=3)
+            for t in (j2 or {}).get("tables", []):
+                rows += [(r[0].strip(), num(r[2])) for r in t.get("data", [])]
+            rows = [(c, v) for c, v in rows if v and (c in codesL or c in codesO)]
+            if rows:
+                for c, v in rows:
+                    ye.setdefault(c, {})[str(y)] = v
+                got = True
+                break
+        if got:
+            ye.setdefault("_done", []).append(str(y))
+
+
 # ---------------- backfill ----------------
 
 def trading_days_back(n):
@@ -371,7 +403,7 @@ def price_on_or_before(series, iso):
     return best[1] if best else None
 
 
-def metrics(e, px, navs, dv, today):
+def metrics(e, px, navs, dv, today, ye=None):
     m = {}
     last = px[-1] if px else None
     close = e.get("close") or (last[1] if last else None)
@@ -410,7 +442,7 @@ def metrics(e, px, navs, dv, today):
         years[d[:4]] += v
     ann = []
     for y in sorted(years):
-        pe = price_on_or_before(px, f"{y}-12-31") if y < today[:4] else close
+        pe = ((ye or {}).get(y) or price_on_or_before(px, f"{y}-12-31")) if y < today[:4] else close
         ann.append([y, round(years[y], 4), round(years[y] / pe * 100, 2) if pe else None])
     m["annual"] = ann
     return m
@@ -480,6 +512,7 @@ def main():
     src_divs(state["divs"], codes, years_back=6 if do_backfill or not state["meta"].get("div_bf2") else 0)
     state["meta"]["div_bf2"] = 1
     src_tdcc(state["tdcc"], codes)
+    src_yearend(state, codesL, codesO)
     if do_backfill:
         backfill(state, codes, codesL, codesO)
     save_state(state)
@@ -503,7 +536,7 @@ def write_dist(etfs, allnav, prods, state, day):
         px = state["prices"].get(c, [])
         nv = state["nav"].get(c, [])
         dv = state["divs"].get(c, [])
-        m = metrics(e, px, nv, dv, today)
+        m = metrics(e, px, nv, dv, today, state["meta"].get("yearend", {}).get(c))
         units = a.get("units") or e.get("unitsBasic")
         navv = nv[-1][1] if nv else a.get("nav")
         aum = round(units * navv / 1e8, 2) if units and navv else p.get("aum")
