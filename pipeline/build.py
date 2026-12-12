@@ -1,6 +1,6 @@
 """Daily build: fetch official public data, update state/, write dist/data/.
 Run: python -m pipeline.build [--backfill]"""
-import os, sys, json, math, re, datetime as dt, hashlib
+import os, sys, json, math, re, html, datetime as dt, hashlib
 from pipeline.fetch import get, post, jget, csvget, num, roc2iso
 from pipeline import classify as C
 
@@ -54,6 +54,42 @@ def issuer_of(fullname, prod_issuer):
     return (fullname or "")[:2]
 
 
+def clean(x):
+    x = html.unescape((x or "").strip())
+    return re.sub(r"[(（]原名[:：].*?[)）]", "", x).strip()
+
+
+def prev_weekday(iso, px):
+    """trading day before iso: from our price series if we have it, else the previous weekday"""
+    ds = [r[0] for r in px if r[0] < iso]
+    if ds:
+        return ds[-1]
+    d = dt.date.fromisoformat(iso) - dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= dt.timedelta(days=1)
+    return d.isoformat()
+
+
+def nav_chart(c, days, nav):
+    end = dt.date.today()
+    start = end - dt.timedelta(days=days)
+    r = post("https://www.twse.com.tw/zh/ETFortune/ajaxEtfInfoChart",
+             {"id": c, "startDate": f"{start:%Y/%m/%d}", "endDate": f"{end:%Y/%m/%d}", "type": "fundPric"}, gap=1.5, referer=TWSE_ETF_REF)
+    if r is None:
+        return False
+    try:
+        j = r.json()
+    except Exception:
+        return False
+    pm = {x["date"]: x["count"] for x in j.get("atmps", [])}
+    n = 0
+    for x in j.get("netPrice", []):
+        if x.get("count") is not None:
+            put_series(nav, c, [x["date"].replace("/", "-"), x["count"], pm.get(x["date"])])
+            n += 1
+    return n > 0
+
+
 # ---------------- sources ----------------
 
 def src_basic():
@@ -66,7 +102,7 @@ def src_basic():
             if not c:
                 continue
             out[c] = {
-                "market": mkt, "name": (r.get("基金簡稱") or "").strip(), "full": (r.get("基金中文名稱") or "").strip(),
+                "market": mkt, "name": clean(r.get("基金簡稱")), "full": clean(r.get("基金中文名稱")),
                 "ftype": (r.get("基金類型") or "").strip(), "index": (r.get("標的指數/追蹤指數名稱") or "").strip(),
                 "foreign": (r.get("是否包含國外成分股") or "").strip() == "是",
                 "est": roc2iso(r.get("成立日期")), "listed": roc2iso(r.get("上市日期")),
@@ -299,25 +335,11 @@ def backfill(state, codes, codesL, codesO, budget_min=300):
             parse_tpex_insti_hist(j2, iso, insti, codesO)
             done["in:" + iso] = 1
     # NAV history for listed ETFs from TWSE e添富 chart (1 year)
-    end = dt.date.today()
-    start = end - dt.timedelta(days=370)
     for c in sorted(codesL):
         if time.time() - t0 > budget_min * 60:
             break
-        if done.get("nav:" + c):
-            continue
-        r = post("https://www.twse.com.tw/zh/ETFortune/ajaxEtfInfoChart",
-                 {"id": c, "startDate": f"{start:%Y/%m/%d}", "endDate": f"{end:%Y/%m/%d}", "type": "fundPric"}, gap=2, referer=TWSE_ETF_REF)
-        try:
-            j = r.json()
-            pm = {x["date"]: x["count"] for x in j.get("atmps", [])}
-            for x in j.get("netPrice", []):
-                iso = x["date"].replace("/", "-")
-                if x.get("count") is not None:
-                    put_series(nav, c, [iso, x["count"], pm.get(x["date"])])
+        if not done.get("nav:" + c) and nav_chart(c, 370, nav):
             done["nav:" + c] = 1
-        except Exception as e:
-            print("nav bf fail", c, e)
     save_state(state)
 
 
@@ -436,13 +458,14 @@ def main():
         if e["close"] is not None and e["qdate"]:
             put_series(state["prices"], c, [e["qdate"], e["close"], e["volToday"] or 0])
         a = allnav.get(c)
-        if a and a["nav"] is not None and a["date"]:
-            # all_etf 'h' is the prior trading day's official NAV
-            prev = [r[0] for r in state["prices"].get(c, []) if r[0] < a["date"]]
-            nd = prev[-1] if prev else a["date"]
+        if e["market"] == "上櫃" and a and a["nav"] is not None and a["date"]:
+            # all_etf 'h' is the previous trading day's official NAV (listed ETFs get theirs from TWSE below)
+            nd = prev_weekday(a["date"], state["prices"].get(c, []))
             px_prev = price_on_or_before(state["prices"].get(c, []), nd)
-            prem = round((px_prev / a["nav"] - 1) * 100, 2) if px_prev and a["nav"] else None
+            prem = round((px_prev / a["nav"] - 1) * 100, 2) if px_prev and a["nav"] and px_prev != e["close"] else None
             put_series(state["nav"], c, [nd, a["nav"], prem])
+    for c in sorted(codesL):
+        nav_chart(c, 12, state["nav"])
     src_insti_today(day, state["insti"], codes)
     src_divs(state["divs"], codes, years_back=6 if do_backfill or not state["meta"].get("div_bf") else 0)
     state["meta"]["div_bf"] = 1
@@ -461,7 +484,8 @@ def write_dist(etfs, allnav, prods, state, day):
         a = allnav.get(c, {})
         p = prods.get(c, {})
         e["navType"] = a.get("k")
-        e["_text"] = (e["name"] + " " + e["full"] + " " + (e["index"] if e["index"] not in ("不適用",) else "") + " " + (p.get("index") or "")).lower()
+        full_wo_issuer = re.sub(r"^(中國信託|中信|兆豐|國泰|富邦|元大|群益|復華|台新|凱基|永豐|野村|統一|第一金|富蘭克林華美|大華銀|貝萊德|聯博|玉山|摩根|安聯|街口|華南永昌|聯邦|施羅德|新光|合庫|國票|宏利|保德信|路博邁|中租|鋒裕匯理|景順|台中銀)", "", e["full"])
+        e["_text"] = (e["name"] + " " + full_wo_issuer + " " + (e["index"] if e["index"] not in ("不適用",) else "") + " " + (p.get("index") or "")).lower()
         st = C.structural(e)
         e["_struct"] = st
         th = C.themes(e)
@@ -482,7 +506,8 @@ def write_dist(etfs, allnav, prods, state, day):
             "ix": e["index"] if e["index"] not in ("不適用", "") else (p.get("index") or ""),
             "is": issuer_of(e["full"], p.get("issuer")), "mg": e["manager"], "es": e.get("est"), "ls": listed,
             "p": m["close"], "ch": e.get("chg"), "nav": navv, "nd": nv[-1][0] if nv else None,
-            "pr": a.get("prem") if a.get("prem") is not None else (nv[-1][2] if nv else None),
+            "pr": nv[-1][2] if nv and nv[-1][0] == e.get("qdate") and nv[-1][2] is not None else None,
+            "en": a.get("est"), "ep": a.get("prem"),
             "aum": aum, "ho": p.get("holders"), "v20": m["vol20"], "r1m": m["r1m"], "r3m": m["r3m"], "r1y": m["r1y"],
             "sg": m["sigma"], "d12": m["div12"], "y": m["yld"], "fq": m["freq"], "ag": age, "new": is_new,
             "s": st, "th": th,
