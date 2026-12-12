@@ -513,7 +513,7 @@ def write_dist(etfs, allnav, prods, state, day):
             "s": st, "th": th,
         }
         out.append(row)
-        sh = int(hashlib.md5(c.encode()).hexdigest(), 16) % NSHARD
+        sh = sum(ord(ch) for ch in c) % NSHARD   # same formula in index.html
         shards[sh][c] = {
             "px": [[r[0], r[1], r[2]] for r in px[-260:]],
             "nav": [[r[0], r[1], r[2]] for r in nv[-260:]],
