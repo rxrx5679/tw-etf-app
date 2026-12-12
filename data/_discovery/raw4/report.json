@@ -1,0 +1,652 @@
+{
+ "t187ap47_O.csv": {
+  "url": "https://mopsfin.twse.com.tw/opendata/t187ap47_O.csv",
+  "status": 200,
+  "bytes": 95597,
+  "head": "﻿出表日期,基金代號,基金簡稱,基金類型,基金中文名稱,基金英文名稱,標的指數/追蹤指數名稱,標的指數是否為客製化或需揭露相關資訊之指數,股票及債券投資比例說明,是否設有績效指標,績效指標中文名稱,績效指標英文名稱,是否包含國外成分股,基金統一編號,成立日期,上市日期,基金經理人,經理公司總機,經理公司地址,經理公司董事長,經理公司發言人,經理公司總經理,經理公司代理發言人,總代理人,發行單位數/轉換數,保管機構,保管機構電話,保管機構地址,備註\r\n\"1151212\",\"00411A\",\"主動統一前沿科技\",\"國內成分證券主動式交易所交易基金(股票)\",\"統一股債傘型證券投資信託基金之統一前沿科技主動式ETF證券投資信託基金\",\"UPAMC Global Frontier Technology Active ETF\",\"不適用\",\"不適用\",\"不適用\",\"否\",\"\",\"\",\"是\",\"00721313\",\"1150811\",\"1150826\",\"郭智偉\",\"(02)2747-8388\",\"台北市松山區東興路8號8樓\",\"鄧潤澤\",\"董永寬\",\"董永寬\",\"董永寬\",\"\",\"479076000\",\"中國信託商業銀行股份有限公司\",\"(02)2381-8890\",\"台北市重慶南路1段77號4樓\",\"\"\r\n\"1151212\",\"006"
+ },
+ "tpex_exright_daily.json": {
+  "url": "https://www.tpex.org.tw/openapi/v1/tpex_exright_daily",
+  "status": 200,
+  "bytes": 554,
+  "head": "[\n{\"Date\":\"20261212\",\"SecuritiesCompanyCode\":\"\",\"CompanyName\":\"\",\"ClosePriceBeforeExRightsDiviend\":\"\",\"ExRightsDiviendQuote\":\"\",\"StockDividend\":\"\",\"CashDividend\":\"\",\"StockDividendPlusCashDividend\":\"\",\"ExRightsDiviend\":\"\",\"LimitUp\":\"\",\"LimitDown\":\"\",\"OpeningReferencePrice\":\"\",\"DividendDeductedQuote\":\"\",\"CashDivdend\":\"\",\"StockDivdendThousandShares\":\"\",\"CashCapitalIncreaseShares\":\"\",\"SubscriptionPricePerShare\":\"\",\"AllocatedForPublicUnderwriting\":\"\",\"SubscribedByEmployees\":\"\",\"SubscribedByExistingShareholders\":\"\",\"SubscribedProRataThousandShares\":\"\"}]\n"
+ },
+ "tpex_exright_prepost.json": {
+  "url": "https://www.tpex.org.tw/openapi/v1/tpex_exright_prepost",
+  "status": 200,
+  "bytes": 29933,
+  "head": "[\n{\"ExRrightsExDividendDate\":\"1151202\",\"SecuritiesCompanyCode\":\"00950B\",\"CompanyName\":\"凱基A級公司債\",\"ExRrightsExDividend\":\"除息\",\"StockDividendRatio\":\"0.00000000\",\"SubscriptionRatioToNewSharesIssued\":\"0.00000000\",\"SubscriptionPricePerShare\":\"0.00\",\"CashDividend\":\"0.06300000\",\"AllocatedForPublicUnderwriting\":\"0\",\"SubscribedByEmployees\":\"0\",\"SubscribedByExistingShareholders\":\"0\",\"SubscribedProRataInThousandShares\":\"0.00000000\"},\n{\"ExRrightsExDividendDate\":\"1151202\",\"SecuritiesCompanyCode\":\"00966B\",\"CompanyName\":\"統一ESG投等債15+\",\"ExRrightsExDividend\":\"除息\",\"StockDividendRatio\":\"0.00000000\",\"SubscriptionRatioToNewSharesIssued\":\"0.00000000\",\"SubscriptionPricePerShare\":\"0.00\",\"CashDividend\":\"0.06800000\",\"AllocatedForPublicUnderwriting\":\"0\",\"SubscribedByEmployees\":\"0\",\"SubscribedByExistingShareholders\":\"0\",\"SubscribedProRataInThousandShares\":\"0.00000000\"},\n{\"ExRrightsExDividendDate\":\"1151203\",\"SecuritiesCompanyCode\":\"00959B\",\"CompanyName\":\"大華投等美債15Y+\",\"ExRrightsExDividend\":\"除息\",\"StockDividendRatio\":\"0.00000000\",\"SubscriptionRatioToNewSharesIssued\":\"0.00000000\",\"SubscriptionPricePerShare\":\"0.00\",\"CashDividend\":\"0.04800000\",\"AllocatedForPublicUnderwriting"
+ },
+ "twt48u.json": {
+  "url": "https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL",
+  "status": 200,
+  "bytes": 16047,
+  "head": "[\n{\"Date\":\"1151214\",\"Code\":\"00401A\",\"Name\":\"主動摩根台灣鑫收\",\"Exdividend\":\"息\",\"StockDividendRatio\":\"\",\"SubscriptionRatio\":\"\",\"SubscriptionPricePerShare\":\"\",\"CashDividend\":\"0.133000\",\"SharesOffered\":\"\",\"SharesEmpOwner\":\"\",\"SharesholderOwner\":\"\",\"StockHoldingRatio\":\"\"},\n{\"Date\":\"1151216\",\"Code\":\"00404A\",\"Name\":\"主動聯博動能50\",\"Exdividend\":\"息\",\"StockDividendRatio\":\"\",\"SubscriptionRatio\":\"\",\"SubscriptionPricePerShare\":\"\",\"CashDividend\":\"\",\"SharesOffered\":\"\",\"SharesEmpOwner\":\"\",\"SharesholderOwner\":\"\",\"StockHoldingRatio\":\"\"},\n{\"Date\":\"1151217\",\"Code\":\"00710B\",\"Name\":\"復華彭博非投等債\",\"Exdividend\":\"息\",\"StockDividendRatio\":\"\",\"SubscriptionRatio\":\"\",\"SubscriptionPricePerShare\":\"\",\"CashDividend\":\"\",\"SharesOffered\":\"\",\"SharesEmpOwner\":\"\",\"SharesholderOwner\":\"\",\"StockHoldingRatio\":\"\"},\n{\"Date\":\"1151217\",\"Code\":\"00711B\",\"Name\":\"復華彭博新興債\",\"Exdividend\":\"息\",\"StockDividendRatio\":\"\",\"SubscriptionRatio\":\"\",\"SubscriptionPricePerShare\":\"\",\"CashDividend\":\"\",\"SharesOffered\":\"\",\"SharesEmpOwner\":\"\",\"SharesholderOwner\":\"\",\"StockHoldingRatio\":\"\"},\n{\"Date\":\"1151217\",\"Code\":\"00712\",\"Name\":\"復華富時不動產\",\"Exdividend\":\"息\",\"StockDividendRatio\":\"\",\"Subscript"
+ },
+ "chart_0050_fund.json": {
+  "url": "https://www.twse.com.tw/zh/ETFortune/ajaxEtfInfoChart",
+  "status": 200,
+  "bytes": 17938,
+  "head": "{\"netPrice\":[{\"date\":\"2025/12/01\",\"count\":61.13},{\"date\":\"2025/12/02\",\"count\":61.8},{\"date\":\"2025/12/03\",\"count\":62.41},{\"date\":\"2025/12/04\",\"count\":62.37},{\"date\":\"2025/12/05\",\"count\":62.9},{\"date\":\"2025/12/08\",\"count\":63.86},{\"date\":\"2025/12/09\",\"count\":63.49},{\"date\":\"2025/12/10\",\"count\":64.26},{\"date\":\"2025/12/11\",\"count\":63.2},{\"date\":\"2025/12/12\",\"count\":63.56},{\"date\":\"2025/12/15\",\"count\":62.62},{\"date\":\"2025/12/16\",\"count\":61.94},{\"date\":\"2025/12/17\",\"count\":61.93},{\"date\":\"2025/12/18\",\"count\":61.87},{\"date\":\"2025/12/19\",\"count\":62.23},{\"date\":\"2025/12/22\",\"count\":63.4},{\"date\":\"2025/12/23\",\"count\":63.99},{\"date\":\"2025/12/24\",\"count\":64.15},{\"date\":\"2025/12/26\",\"count\":64.63},{\"date\":\"2025/12/29\",\"count\":65.4},{\"date\":\"2025/12/30\",\"count\":65.03},{\"date\":\"2025/12/31\",\"count\":65.88},{\"date\":\"2026/01/02\",\"count\":66.99},{\"date\":\"2026/01/05\",\"count\":69.45},{\"date\":\"2026/01/06\",\"count\":70.66},{\"date\":\"2026/01/07\",\"count\":69.91},{\"date\":\"2026/01/08\",\"count\":69.83},{\"date\":\"2026/01/09\",\"count\":69.63},{\"date\":\"2026/01/12\",\"count\":70.1},{\"date\":\"2026/01/13\",\"count\":70.57},{\"date\":\"2026/01/14\",\"count\":70.88},{\"date\":\"2026/01/15\",\"count\":70.34},{\"date\":\"2026/01/16\",\"count\":72.01},{\"dat"
+ },
+ "chart_00679B_fund.json": {
+  "url": "https://www.twse.com.tw/zh/ETFortune/ajaxEtfInfoChart",
+  "status": 200,
+  "bytes": 26,
+  "head": "{\"netPrice\":[],\"atmps\":[]}"
+ },
+ "chart_0050_close.json": {
+  "url": "https://www.twse.com.tw/zh/ETFortune/ajaxEtfInfoChart",
+  "status": 200,
+  "bytes": 1062,
+  "head": "[{\"date\":\"2026/11/02\",\"count\":104.1},{\"date\":\"2026/11/03\",\"count\":100.6},{\"date\":\"2026/11/04\",\"count\":99.85},{\"date\":\"2026/11/05\",\"count\":97.15},{\"date\":\"2026/11/06\",\"count\":92.5},{\"date\":\"2026/11/09\",\"count\":97.45},{\"date\":\"2026/11/10\",\"count\":99.7},{\"date\":\"2026/11/11\",\"count\":103.2},{\"date\":\"2026/11/12\",\"count\":100.95},{\"date\":\"2026/11/13\",\"count\":102.5},{\"date\":\"2026/11/16\",\"count\":96.45},{\"date\":\"2026/11/17\",\"count\":94},{\"date\":\"2026/11/18\",\"count\":94.1},{\"date\":\"2026/11/19\",\"count\":90.2},{\"date\":\"2026/11/20\",\"count\":84.45},{\"date\":\"2026/11/23\",\"count\":87},{\"date\":\"2026/11/24\",\"count\":95.7},{\"date\":\"2026/11/25\",\"count\":90.3},{\"date\":\"2026/11/26\",\"count\":92.85},{\"date\":\"2026/11/27\",\"count\":92.4},{\"date\":\"2026/11/30\",\"count\":96.9},{\"date\":\"2026/12/01\",\"count\":97.9},{\"date\":\"2026/12/02\",\"count\":97.3},{\"date\":\"2026/12/03\",\"count\":99.2},{\"date\":\"2026/12/04\",\"count\":96.4},{\"date\":\"2026/12/07\",\"count\":91.65},{\"date\":\"2026/12/08\",\"count\":91.3},{\"date\":\"2026/12/09\",\"count\":90.45},{\"date\":\"2026/12/10\",\"count\":91.1},{\"date\":\"2026/12/11\",\"count\":86.15}]"
+ },
+ "products_all.json": {
+  "url": "https://www.twse.com.tw/zh/ETFortune/ajaxProductsResult",
+  "status": 200,
+  "bytes": 73088,
+  "head": "{\"status\":\"success\",\"data\":[{\"stockNo\":\"00400A\",\"stockName\":\"主動國泰動能高息\",\"listingDate\":\"2026.04.09\",\"indexName\":null,\"totalAv\":\"261\",\"close1\":\"10.28\",\"holders\":\"147,426\",\"valueYTD\":\"772.741\",\"volumeYTD\":\"57,501,792\",\"issuer\":\"國泰證券投資信託股份有限公司\"},{\"stockNo\":\"00401A\",\"stockName\":\"主動摩根台灣鑫收\",\"listingDate\":\"2026.04.10\",\"indexName\":null,\"totalAv\":\"41\",\"close1\":\"10.68\",\"holders\":\"22,730\",\"valueYTD\":\"128.543\",\"volumeYTD\":\"10,274,795\",\"issuer\":\"摩根證券投資信託股份有限公司\"},{\"stockNo\":\"00402A\",\"stockName\":\"主動安聯美國科技\",\"listingDate\":\"2026.06.09\",\"indexName\":null,\"totalAv\":\"47\",\"close1\":\"8.19\",\"holders\":\"37,275\",\"valueYTD\":\"92.985\",\"volumeYTD\":\"9,547,316\",\"issuer\":\"安聯證券投資信託股份有限公司\"},{\"stockNo\":\"00403A\",\"stockName\":\"主動統一升級50\",\"listingDate\":\"2026.05.12\",\"indexName\":\"臺灣證券交易所發行量加權股價報酬指數\",\"totalAv\":\"1,073\",\"close1\":\"7.37\",\"holders\":\"803,506\",\"valueYTD\":\"3,961.351\",\"volumeYTD\":\"395,323,405\",\"issuer\":\"統一證券投資信託股份有限公司\"},{\"stockNo\":\"00404A\",\"stockName\":\"主動聯博動能50\",\"listingDate\":\"2026.06.09\",\"indexName\":null,"
+ },
+ "tpex_otc_hist.json": {
+  "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=2026/12/10&type=EW&response=json",
+  "status": 200,
+  "bytes": 146688,
+  "head": "{\"tables\":[{\"title\":\"上櫃股票每日收盤行情(不含定價)\",\"date\":\"115/12/10\",\"category\":\"所有證券(不含權證、牛熊證)\",\"totalCount\":1023,\"fields\":[\"代號\",\"名稱\",\"收盤 \",\"漲跌\",\"開盤 \",\"最高 \",\"最低\",\"成交股數  \",\" 成交金額(元)\",\" 成交筆數 \",\"最後買價\",\"最後買量<br>(張數)\",\"最後賣價\",\"最後賣量<br>(張數)\",\"發行股數 \",\"次日漲停價 \",\"次日跌停價\"],\"data\":[[\"00411A\",\"主動統一前沿科技\",\"8.94\",\"0.00\",\"9.07\",\"9.08\",\"8.83\",\"3,232,000\",\"28,868,830\",\"317\",\"8.93\",\"3\",\"8.94\",\"8\",\"475,076,000\",\"99,999.95\",\"0.01\"],[\"00679B\",\"元大美債20年\",\"26.54\",\"+0.19\",\"26.44\",\"26.60\",\"26.44\",\"16,172,000\",\"428,998,200\",\"2,817\",\"26.53\",\"1,562\",\"26.54\",\"30\",\"5,704,192,000\",\"99,999.95\",\"0.01\"],[\"00687B\",\"國泰20年美債\",\"27.90\",\"+0.22\",\"27.79\",\"27.93\",\"27.78\",\"9,920,000\",\"276,492,990\",\"1,283\",\"27.89\",\"10\",\"27.90\",\"614\",\"3,793,880,380\",\"99,999.95\",\"0.01\"],[\"00687C\",\"國泰20年美債+櫃U\",\"9.10\",\"+0.07\",\"9.10\",\"9.10\",\"9.10\",\"25,000\",\"227,500\",\"2\",\"9.08\",\"22\",\"9.11\",\"21\",\"2,034,986\",\"99,999.95\",\"0.01\"],[\"00694B\",\"富邦美債1-3\",\"43.20\",\"+0.08\",\"43.08\",\"43.20\",\"43.08\",\"64,000\",\"2,763,450\",\"9\",\"43.19\",\"45\",\"43.21\",\"1\",\"32"
+ },
+ "tpex_insti_hist.json": {
+  "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/10&response=json",
+  "status": 200,
+  "bytes": 138429,
+  "head": "{\"columnNum\":25,\"tables\":[{\"title\":\"三大法人買賣明細資訊\",\"date\":\"115/12/10\",\"fields\":[\"代號\",\"名稱\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"買進股數\",\"賣出股數\",\"買賣超股數\",\"三大法人買賣超股數合計\"],\"data\":[[\"00411A\",\"主動統一前沿科技\",\"273,000\",\"462,000\",\"-189,000\",\"0\",\"0\",\"0\",\"273,000\",\"462,000\",\"-189,000\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",\"1,365,000\",\"2,154,609\",\"-789,609\",\"1,365,000\",\"2,154,609\",\"-789,609\",\"-978,609\"],[\"006201\",\"元大富櫃50\",\"62,000\",\"99,000\",\"-37,000\",\"0\",\"0\",\"0\",\"62,000\",\"99,000\",\"-37,000\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",\"174,000\",\"1,654,867\",\"-1,480,867\",\"174,000\",\"1,654,867\",\"-1,480,867\",\"-1,517,867\"],[\"00679B\",\"元大美債20年\",\"3,545,000\",\"1,354,000\",\"2,191,000\",\"0\",\"0\",\"0\",\"3,545,000\",\"1,354,000\",\"2,191,000\",\"0\",\"0\",\"0\",\"3,561,000\",\"1,000\",\"3,560,000\",\"5,459,562\",\"1,268,000\",\"4,191,562\",\"9,020,562\",\"1,269,000\",\"7,751,562\",\"9,942,562\"],[\"00687B\",\"國泰20年美債\",\"1,705,000\""
+ },
+ "twse_mi_index_hist.json": {
+  "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20251210&type=0099P&response=json",
+  "status": 200,
+  "bytes": 35564,
+  "head": "{\"groups\":[{\"start\":0,\"span\":11,\"title\":\"(元,股)\"},{\"start\":11,\"span\":5,\"title\":\"(元,交易單位)\"}],\"tables\":[{},{},{},{},{},{},{},{},{\"title\":\"114年12月10日 每日收盤行情(ETF)\",\"fields\":[\"證券代號\",\"證券名稱\",\"成交股數\",\"成交筆數\",\"成交金額\",\"開盤價\",\"最高價\",\"最低價\",\"收盤價\",\"漲跌(+/-)\",\"漲跌價差\",\"最後揭示買價\",\"最後揭示買量\",\"最後揭示賣價\",\"最後揭示賣量\",\"本益比\"],\"data\":[[\"0050\",\"元大台灣50\",\"66,717,948\",\"51,254\",\"4,264,783,464\",\"63.70\",\"64.20\",\"63.65\",\"64.05\",\"<p style= color:red>+<\\u002fp>\",\"0.45\",\"64.05\",\"436\",\"64.10\",\"560\",\"0.00\"],[\"0051\",\"元大中型100\",\"24,691\",\"366\",\"2,241,625\",\"90.55\",\"90.90\",\"90.55\",\"90.60\",\"<p style= color:green>-<\\u002fp>\",\"0.10\",\"90.60\",\"11\",\"90.70\",\"1\",\"0.00\"],[\"0052\",\"富邦科技\",\"37,284,974\",\"16,342\",\"1,377,147,406\",\"36.82\",\"37.11\",\"36.79\",\"37.02\",\"<p style= color:red>+<\\u002fp>\",\"0.25\",\"37.02\",\"205\",\"37.03\",\"20\",\"0.00\"],[\"0053\",\"元大科技市值\",\"17,481\",\"159\",\"2,412,349\",\"137.90\",\"138.80\",\"137.55\",\"138.55\",\"<p style= color:red>+<\\u002fp>\",\"1.30\",\"137.80\",\"12\",\"138.10\",\"1\",\"0.00\"],[\"0055\",\"元大MSCI金融\",\"173,844\",\"322\",\"5,279,664\",\"30.41\",\"30.47\",\"30.3"
+ },
+ "tdcc_page.html": {
+  "url": "https://www.tdcc.com.tw/portal/zh/smWeb/qryStock",
+  "status": 200,
+  "bytes": 69544,
+  "head": "<!DOCTYPE html>\n\n<html lang=\"zh-Hant-tw\">\n<head>\n    <style>\n    #external-link-popup { position: fixed; z-index: 9999; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }\n    .popup-mask { position: absolute; width: 100%; height: 100%; }\n    .popup-dialog {\n        position: relative;\n        width: 350px;\n        margin: 15% auto;\n        background: #fff;\n        padding: 20px;\n        border-radius: 10px;\n        text-align: center;\n    }\n    .popup-title { font-weight: bold; font-size: 18px; color: #30589c; margin-bottom: 10px; }\n    .popup-content { margin-bottom: 20px; }\n    .popup-actions button {\n        margin: 0 10px;\n        padding: 6px 20px;\n        border-radius: 5px;\n        border: 1px solid #2077ad;\n        background-color: #ffffff;\n        cursor: pointer;\n    }\n    button.gold-btn {\n        background-color: #2077ad;\n        border-color: #30589c;\n        color: #fff;\n    }\n\n    </style>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n\n    <meta property=\"og:title\" content="
+ },
+ "issuer_0": {
+  "ref": "https://www.jkoam.com/etf/predict",
+  "codes": [
+   "00693U",
+   "00715L",
+   "00763U",
+   "00992B"
+  ],
+  "final": "https://www.jkoam.com/etf/predict",
+  "status": 200,
+  "bytes": 1273,
+  "hits": [
+   "https://fonts.googleapis.com/css2?family=Montserrat&amp;family=Nanum+Gothic:wght@400;700&amp;family=Roboto+Condensed:wght@400;700&amp;display=swap",
+   "https://fonts.googleapis.com/css2?family=Open+Sans&amp;family=Raleway:wght@300;400;500&amp;display=swap"
+  ],
+  "scripts": [
+   "main.js",
+   "polyfills.js",
+   "runtime.js",
+   "vendor.js"
+  ]
+ },
+ "issuer_1": {
+  "ref": "https://www.tsit.com.tw/ETF/Home/EstimateTerms",
+  "codes": [
+   "00416A",
+   "00703",
+   "00734B",
+   "00775B",
+   "00842B"
+  ],
+  "final": "https://www.tsit.com.tw/ETF/Home/EstimateTerms",
+  "status": 200,
+  "bytes": 22321,
+  "hits": [
+   "https://tshr.taishinholdings.com.tw/",
+   "https://www.taishinholdings.com.tw/tsh/"
+  ],
+  "scripts": [
+   "/ETF/JS/EstimateTerms.js?rnd=3047158",
+   "/ETF/JS/Footer.js?rnd=3047158",
+   "/ETF/JS/GA.js?rnd=3047158",
+   "/ETF/JS/Header.js?rnd=3047158",
+   "/ETF/Scripts/jquery-3.6.0.min.js",
+   "/ETF/bundles/bootstrap?v=Bolkom9t9CHWkZXYZm6pttM00raTvc0MLRZoSPDeqxs1",
+   "/ETF/bundles/jquery?v=rPWODWqmTMwsrc2TzTUOmYkKJuMzoRlg4Er0L3bFoY41",
+   "/ETF/bundles/jqueryval?v=UxjNb1Shrqn9S1DqCOV4T4wVKXuTZKgdFSq4EV9tyvM1",
+   "https://www.googletagmanager.com/gtag/js?id=UA-102234444-2"
+  ]
+ },
+ "issuer_2": {
+  "ref": "https://www.fsitc.com.tw/ETFList.aspx#TabLinkdivEditTab1",
+  "codes": [
+   "00408A",
+   "00994A",
+   "00981B",
+   "00910",
+   "00834B"
+  ],
+  "final": "https://www.fsitc.com.tw/ETFList.aspx#TabLinkdivEditTab1",
+  "status": 200,
+  "bytes": 105298,
+  "hits": [
+   "https://www.eurizoncapital.com/pages/markets-week.aspx",
+   "https://www.firstholding.com.tw",
+   "https://www.firstholding.com.tw/sites/firstholding/privacyprotection"
+  ],
+  "scripts": [
+   "//ssllogo.twca.com.tw/twcaseal_v3.js",
+   "/WebResource.axd?d=uFN6lTpB4BdvapY9qpqN-lx1djau4dCKyL4iIxOHbS7WhQi5ub0O6jt5omWiEdofmoVzTbR8jeCf-i74uA_s66ziqyI1&amp;t=639320382987442921",
+   "/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=1&cb=1081291851",
+   "https://www.googletagmanager.com/gtag/js?id=G-ZJQYX5JPZX",
+   "js/BasicFuction.js?t=20261213024624",
+   "js/Menu.js",
+   "js/Migrate.js",
+   "js/bootstrap.min.js",
+   "js/dist/js/datepicker.js",
+   "js/dist/js/i18n/datepicker.zh.js",
+   "js/exporting.js",
+   "js/highcharts.js",
+   "js/jPages.js",
+   "js/jquery-3.7.1.min.js",
+   "js/jquery-twooneone.min.js",
+   "js/jquery-urif.min.js",
+   "js/jquery.cookie.js",
+   "js/jquery.flexslider.js",
+   "js/jquery.mousewheel.js",
+   "js/jquery.scrollbar.min.js",
+   "js/mtwilcs.js",
+   "js/script.js",
+   "js/slick.js",
+   "lib/jquery.mousewheel-3.0.6.pack.js",
+   "source/jquery.fancybox.js?v=2.1.3"
+  ]
+ },
+ "issuer_3": {
+  "ref": "http://www.ctbcinvestments.com/Product/ETFBusiness",
+  "err": "ConnectTimeout(MaxRetryError(\"HTTPConnectionPool(host='www.ctbcinvestments.com', port=80): Max retries exceeded with url: /Product/ETFBusiness (Caused by ConnectTimeoutError(<HTTPConnection(host='www.ctbcinvestments.com', port=80) at 0x774cf7daf710>, 'Connection to www.ctbcinvestments.com timed out. (connect timeout=30)'))\"))"
+ },
+ "issuer_4": {
+  "ref": "https://www.ezmoney.com.tw/ETF/Transaction/RiskDisclosure?actionName=Estimate",
+  "codes": [
+   "00757",
+   "00853B",
+   "00931B",
+   "00939",
+   "00966B"
+  ],
+  "final": "https://www.ezmoney.com.tw/ETF/Transaction/RiskDisclosure?actionName=Estimate",
+  "status": 200,
+  "bytes": 48978,
+  "hits": [
+   "/ETF/Transaction/PCF",
+   "/ETF/Transaction/PCFInfo"
+  ],
+  "scripts": [
+   "//ssllogo.twca.com.tw/twcaseal_v3.js?t=20261210",
+   "/Scripts/DOMPurify/purify.min.js?t=20261210",
+   "/Scripts/bootstrap/bootstrap.min.js?t=20261210",
+   "/Scripts/jquery-3.7.1/jquery.min.js?t=20261210",
+   "/Scripts/momentjs-2.30.1/moment.min.js?t=20261210",
+   "/Scripts/momentjs-2.30.1/zh-tw.js?t=20261210",
+   "/Scripts/share/DateFormatExtension.js?t=20261210",
+   "/Scripts/share/common.js?t=20261210",
+   "/Scripts/validationEngine-2.6.2/jquery.validationEngine-tw.js?t=20261210",
+   "/Scripts/validationEngine-2.6.2/jquery.validationEngine.js?t=20261210",
+   "/Scripts/vue-3.x.xx/vue.global.prod.js?t=20261210",
+   "https://www.googletagmanager.com/gtag/js?id=G-3MMYCX29JS"
+  ]
+ },
+ "issuer_5": {
+  "ref": "https://www.ftft.com.tw/etf/estimate",
+  "codes": [
+   "00899",
+   "00905",
+   "00961",
+   "00982B",
+   "009831"
+  ],
+  "final": "https://www.ftft.com.tw/etf/estimate/",
+  "status": 200,
+  "bytes": 7053,
+  "hits": [
+   "/official/api",
+   "/official/api/newetf"
+  ],
+  "scripts": [
+   "//ssllogo.twca.com.tw/v4/twcaseal_v4.js",
+   "/etf/_nuxt/yY70nsbv.js"
+  ]
+ },
+ "issuer_6": {
+  "ref": "https://www.nomurafunds.com.tw/ETFWEB/inav",
+  "codes": [
+   "00980A",
+   "00985A",
+   "00999A",
+   "00935",
+   "00944"
+  ],
+  "final": "https://www.nomurafunds.com.tw/ETFWEB/inav",
+  "status": 200,
+  "bytes": 55911,
+  "hits": [],
+  "scripts": [
+   "main-SAJS7KC2.js",
+   "polyfills-LVNOU2XZ.js"
+  ]
+ },
+ "issuer_7": {
+  "ref": "https://www.esunam.com/ETF/trad-info",
+  "codes": [
+   "009803",
+   "009810",
+   "00988B",
+   "009827",
+   "00413A"
+  ],
+  "final": "https://www.esunam.com/ETF/trad-info",
+  "status": 200,
+  "bytes": 1532,
+  "hits": [],
+  "scripts": [
+   "/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=1&cb=1061387067",
+   "main.674750af90501187.js",
+   "polyfills.3a849bde063adaa7.js",
+   "runtime.64c81078f92e556e.js",
+   "scripts.42a5b2b514770103.js"
+  ]
+ },
+ "issuer_8": {
+  "ref": "https://www.usitc.com.tw/CustCenter/InstantNav_Preview",
+  "codes": [
+   "009804",
+   "009825"
+  ],
+  "final": "https://www.usitc.com.tw/CustCenter/InstantNav_Preview",
+  "status": 200,
+  "bytes": 15277,
+  "hits": [],
+  "scripts": [
+   "/Scripts/all.js",
+   "/Scripts/bootstrap.js",
+   "/Scripts/jquery-3.7.1.min.js",
+   "/Scripts/popper.min.js",
+   "/bundles/bootstrap?v=pzJfcIZGrz7JWplHhd0cIN5fmCdC8ct6jB4r8FT-mAE1",
+   "/bundles/jquery?v=",
+   "/bundles/modernizr?v="
+  ]
+ },
+ "issuer_9": {
+  "ref": "https://www.kgifund.com.tw/Fund/RealTimeNav",
+  "codes": [
+   "00407A",
+   "009816",
+   "00981T",
+   "00980T",
+   "00952"
+  ],
+  "final": "https://www.kgifund.com.tw/Fund/RealTimeNav",
+  "status": 200,
+  "bytes": 58517,
+  "hits": [
+   "https://www.cdibcapitalgroup.com/?aspxerrorpath=/cdibchhtml/index"
+  ],
+  "scripts": [
+   "/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js",
+   "/dist/js/pignose.calendar.full.min.js",
+   "/dompurify/purify.min.js",
+   "/js/Menu.js?v=c1lbTGfVj0nS_TejUkF3_WGXNMQGHtAXmFKGjf625vY",
+   "/js/bootstrap-datepicker.min.js",
+   "/js/bootstrap.min.js",
+   "/js/cookieList.js",
+   "/js/current-device.min.js",
+   "/js/fullcalendar-locales-all.min.js",
+   "/js/fullcalendar-main.min.js",
+   "/js/jTimeout.js",
+   "/js/jquery-3.5.1.min.js",
+   "/js/jquery.cookie.js",
+   "/js/jquery.externalLinkWarning.js",
+   "/js/moment.js",
+   "/js/owl.carousel.js",
+   "/js/popper.min.js",
+   "/js/semantic.min.js",
+   "/lib/bootstrap-datepicker/locales/bootstrap-datepicker.zh-TW.min.js"
+  ]
+ },
+ "issuer_10": {
+  "ref": "https://www.hnfunds.com.tw/etf/overview/",
+  "codes": [
+   "009808",
+   "009818",
+   "009822"
+  ],
+  "final": "https://www.hnfunds.com.tw/etf/overview/",
+  "status": 200,
+  "bytes": 16637,
+  "hits": [
+   "/WEB_API/HN_OW_PROD"
+  ],
+  "scripts": [
+   "/_nuxt/Cp7IpgkT.js"
+  ]
+ },
+ "issuer_11": {
+  "ref": "https://etf.allianzgi.com.tw/instant-estimated",
+  "codes": [
+   "00984A",
+   "00993A",
+   "00402A",
+   "00412A"
+  ],
+  "final": "https://etf.allianzgi.com.tw/instant-estimated",
+  "status": 200,
+  "bytes": 9437,
+  "hits": [],
+  "scripts": [
+   "https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js",
+   "main-X7K3IUOM.js",
+   "polyfills-DWKV5R6W.js"
+  ]
+ },
+ "issuer_12": {
+  "ref": "https://www.abfunds.com.tw/zh-tw/etfs/inav.html",
+  "codes": [
+   "00404A",
+   "00423A",
+   "00425A",
+   "00980D",
+   "00984D"
+  ],
+  "final": "https://www.abfunds.com.tw/zh-tw/etfs/inav.html",
+  "status": 200,
+  "bytes": 103060,
+  "hits": [
+   "/services/commons/nosegment.json",
+   "https://searchapi.alliancebernstein.com/search",
+   "https://searchapi.alliancebernstein.com/v2",
+   "https://webapi.alliancebernstein.com",
+   "https://www.abfunds.com.tw/zh-tw/etfs/pcf.TW00000980D8.html"
+  ],
+  "scripts": [
+   "/.rum/@adobe/helix-rum-js@%5E2/dist/micro.js",
+   "//assets.adobedtm.com/15d02decd547/70bf4a2a2453/launch-1eff3dec5a21.min.js",
+   "/etc.clientlibs/abde-apac/clientlibs/clientlib-base.lc-771236367a9711a80e450830fae1c640-lc.min.js",
+   "/etc.clientlibs/abde-commons/clientlibs/clientlib-base.lc-fcd2a0260f399ed1cefe2bdb95e1be33-lc.min.js",
+   "https://kit.fontawesome.com/140b6c6c66.js"
+  ]
+ },
+ "issuer_13": {
+  "ref": "https://am.jpmorgan.com/tw/zh/asset-management/twetf/funds/inav/",
+  "codes": [
+   "00422A",
+   "00989A",
+   "00401A",
+   "00421A"
+  ],
+  "final": "https://am.jpmorgan.com/tw/zh/asset-management/twetf/funds/inav/",
+  "status": 200,
+  "bytes": 130142,
+  "hits": [
+   "/content/jpm-am-aem/countryroleselectorconfigpage.crsmap.tw_zh_twetf.json?currentPath=/content/jpm-am-aem/asiapacific/tw/zh/twetf/includes/header-etf/jcr:content/par/jpm_am_navigation_he",
+   "/content/jpm-am-aem/countryroleselectorconfigpage.seomap.json",
+   "https://am.jpmorgan.com/tw/zh/asset-management/twetf/products/jpmorgan-taiwan-taiwan-equity-high-income-active-etf-tw00000401a1#/pcf",
+   "https://am.jpmorgan.com/tw/zh/asset-management/twetf/products/jpmorgan-taiwan-taiwan-equity-high-income-active-etf-tw00000401a1#/portfolio"
+  ],
+  "scripts": [
+   "/FundsMarketingHandler/javascript/fundsmarketingloader-new.js?1"
+  ]
+ },
+ "issuer_14": {
+  "ref": "https://www.blackrock.com/tw/ishares/inav",
+  "codes": [
+   "009813",
+   "00985D",
+   "009826",
+   "00991B",
+   "009834"
+  ],
+  "final": "https://www.blackrock.com/tw/ishares/inav",
+  "status": 200,
+  "bytes": 79404,
+  "hits": [
+   "https://api.blackrock.com",
+   "https://www.blackrock.com/api-gateway"
+  ],
+  "scripts": [
+   "//sourcedefense.blackrock.com/cdncch/vice_loader/blackrock/blackrockprod",
+   "//tags.tiqcdn.com/utag/blackrock/main/prod/utag.js",
+   "/apac-retail-c-assets/include/bundles/minified-1c302e68e617d05cce38a28195934f5d.js",
+   "/apac-retail-c-assets/include/bundles/minified-291033ac2e675b5274d39b31f47378fa.js",
+   "/apac-retail-c-assets/include/bundles/minified-2abee06f3bd954106d36f024c0f1467b.js",
+   "/apac-retail-c-assets/include/bundles/minified-41ffa838f24ce837cbe758dbe4bdb41b.js",
+   "/apac-retail-c-assets/include/bundles/minified-492221a80027b04b1455fa20bfa78a9c.js",
+   "/apac-retail-c-assets/include/bundles/minified-59e5be2652fa6abd3051c9d6ab0cf53b.js",
+   "/apac-retail-c-assets/include/bundles/minified-7a7c9da3b9f3e379d2489941cae61cb1.js",
+   "/apac-retail-c-assets/include/bundles/minified-8573bc25b9be37ca19148b845d40feec.js",
+   "/apac-retail-c-assets/include/bundles/minified-8cc7d93c51d6492d8c8352e287b52258.js",
+   "/apac-retail-c-assets/include/bundles/minified-93f6b0a753bb94447b7b1abddf3a73b6.js",
+   "/apac-retail-c-assets/include/bundles/minified-9f125d4133d4767571cb71f759107fff.js",
+   "/apac-retail-c-assets/include/bundles/minified-a68de22fb604714be243db49a4e67767.js",
+   "/apac-retail-c-assets/include/bundles/minified-ce4c125eb762b986e1b20463872d058.js",
+   "/apac-retail-c-assets/include/bundles/minified-fb22f27ee58554374dc91335f3a7b4cd.js",
+   "/apac-retail-c-assets/include/bundles/minified-ff4b773c195e0a696f1859ee00aaab61.js",
+   "https://cdn.cookielaw.org/scripttemplates/otSDKStub.js"
+  ]
+ },
+ "issuer_15": {
+  "ref": "https://www.schroders.com/zh-tw/tw/individual/fund-centre/etf/?language=zh-tw&location=tw&channel=etf&clientId=schdr&clientVersion=v1&r=%2Ffund%2Fsearch%2Ffilter%2F&tabIndex=2&pageIndex=0&searchText=",
+  "codes": [
+   "00419A"
+  ],
+  "final": "https://www.schroders.com/zh-tw/tw/individual/fund-centre/etf/?language=zh-tw&location=tw&channel=etf&clientId=schdr&clientVersion=v1&r=%2Ffund%2Fsearch%2Ffilter%2F&tabIndex=2&pageIndex=0&searchText=",
+  "status": 200,
+  "bytes": 322606,
+  "hits": [
+   "/api/feeds",
+   "/api/next-data/manifest/?businessUnit=www.schroders.com&amp;pageUrl=%252Fzh-tw%252Ftw%252Findividual%252Ffund-centre%252Fetf",
+   "/api/sso-auth",
+   "https://analytics.cazenovecapital.com/schroders/analytics/collection/v1/events/\\",
+   "https://analytics.futuregrowthcapital.com/schroders/analytics/collection/v1/events/\\",
+   "https://analytics.schroderscapital.com/schroders/analytics/collection/v1/events/\\",
+   "https://api.schroders.com/content-management-amplification/search/v1/discover/",
+   "https://api.schroders.com/funds/net-asset-value/v1/history",
+   "https://api.schroders.com/funds/net-asset-value/v1/real-time",
+   "https://www.benchmarkcapital.co.uk/",
+   "https://www.cazenovecapital.com/",
+   "https://www.cazenovecapital.com/en-gb/uk/wealth-management/",
+   "https://www.futuregrowthcapital.com/",
+   "https://www.linkedin.com/company/schroderscapital/",
+   "https://www.schroderscapital.com/"
+  ],
+  "scripts": [
+   "/_next/static/4slX1clWbJW_siLhANKMl/_buildManifest.js",
+   "/_next/static/4slX1clWbJW_siLhANKMl/_ssgManifest.js",
+   "/_next/static/chunks/1961.ecbb7d2a48295b55.js",
+   "/_next/static/chunks/296.62073fd55ce0458c.js",
+   "/_next/static/chunks/5640-679350ccad82f749.js",
+   "/_next/static/chunks/6368-fcdde991483be481.js",
+   "/_next/static/chunks/8707.daf7bfa1f6071f80.js",
+   "/_next/static/chunks/framework-dc5269af09520b77.js",
+   "/_next/static/chunks/main-b5b0e37b0be8069e.js",
+   "/_next/static/chunks/pages/%5B...slug%5D-30bb61df7ee58771.js",
+   "/_next/static/chunks/pages/_app-403204a0cfeeeec6.js",
+   "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+   "/_next/static/chunks/webpack-014e92c26008ad16.js",
+   "/common.js?matcher",
+   "/common.js?single"
+  ]
+ },
+ "issuer_16": {
+  "ref": "https://websys.fsit.com.tw/FubonETF/Trade/Estimate.aspx",
+  "codes": [
+   "00717",
+   "009802",
+   "00900",
+   "00892",
+   "009809"
+  ],
+  "final": "https://websys.fsit.com.tw/FubonETF/Trade/Estimate.aspx",
+  "status": 200,
+  "bytes": 1324020,
+  "hits": [
+   "https://www.fubon.com/Fubon_Portal/financialholdings/news/list.jsp",
+   "https://www.fubon.com/financialholdings/about/info.html",
+   "https://www.fubon.com/financialholdings/citizenship/chairmans_message/chairmans_message.html",
+   "https://www.fubon.com/financialholdings/consumer_protection/consumer_protection.html",
+   "https://www.fubon.com/financialholdings/governance/status.html",
+   "https://www.fubon.com/financialholdings/privacy_policy/privacy.html",
+   "https://www.fubon.com/financialholdings/story/positive.html"
+  ],
+  "scripts": [
+   "../Script/jquery.cookie.js?v=2.0",
+   "../Script/main.js?v=1.1",
+   "../Script/plugin/jquery-3.6.1.min.js?v=1.0",
+   "../Script/plugin/jquery-ui.min.js?v=1.0",
+   "/FubonETF/ScriptResource.axd?d=0y8MEsr3ao3EJ7P-lfA9Z8m56dM9z90uF4LwG-Al6pSgps8Gyy0JGB_XXiuRmi-2xSJWj3RqtV284XCbysXk_bh1WRlT0V_4PtENAuZ4WRr6OoBCQW1vZVQ_Q3xWCYpfqw7wAD873POANovYnUQE-37EsT01&amp;t=1aa034c7",
+   "/FubonETF/ScriptResource.axd?d=Xz2vUBiw-iW_eTyhK3lS4cDIjkAKEoIAaZKTvhu78bQGDS-n0_NLqdLYC-xOgMsQjPdKS05cl_kFi0g4oiIkRQEezoVAhZi1Gt1NtYWuCNXnSXPvPP0PaaGV9S8ZtfaauLkzW8vrDf7vBHEWt5gJlXH3L6k1&amp;t=1aa034c7",
+   "/FubonETF/ScriptResource.axd?d=qdfquaqc-_X8PA8h7-s-SfHv-boBNplBy0jsR8gs6x2OUlSBH8QaSXgcikkWLmpdD4AxJS6GuNp-J8yxh3WgR_EQwrVRMqCHm6PYOQmFn928DHNJQSRVGUjR0CNTKHPcviOyGrzE433N3SNuUUQKMQgz2Ba7DVG26F2Gdand3oYnHWxz0&amp;t=1aa034c7",
+   "/FubonETF/WebResource.axd?d=pynGkmcFUV13He1Qd6_TZAA0HOEA-qHz64aGLNRBzO6Nj0KD-zB1e6-t0bGFEt4Esyti2A2&amp;t=639320389590353778",
+   "https://www.googletagmanager.com/gtag/js?id=G-CVR2R8D5JK"
+  ]
+ },
+ "issuer_17": {
+  "ref": "https://www.yuantaetfs.com/tradeInfo/INav",
+  "codes": [
+   "0050",
+   "0051",
+   "0053",
+   "0055",
+   "0056"
+  ],
+  "final": "https://www.yuantaetfs.com/maintenance",
+  "status": 200,
+  "bytes": 638484,
+  "hits": [],
+  "scripts": [
+   "/_nuxt/068c3424eeaf321c22ae.js",
+   "/_nuxt/4aca78edd44be4d18829.js",
+   "/_nuxt/7cdfb1258502d83912d6.js",
+   "/_nuxt/ad1883abec6a507a4cb1.js",
+   "/_nuxt/b69777f1543441b4c804.js"
+  ]
+ },
+ "issuer_18": {
+  "ref": "https://www.cathaysite.com.tw/ETF/estimate",
+  "codes": [
+   "00400A",
+   "00636",
+   "00636K",
+   "00655L",
+   "00656R"
+  ],
+  "final": "https://www.cathaysite.com.tw/ETF/estimate",
+  "status": 200,
+  "bytes": 333237,
+  "hits": [],
+  "scripts": [
+   "https://cdn.jsdelivr.net/combine/npm/bootstrap@5.0.0-beta2/dist/js/bootstrap.bundle.min.js,npm/ie11-custom-properties@4,npm/element-qsa-scope@1",
+   "https://polyfill.io/v3/polyfill.min.js?features=default%2CNumber.parseInt%2CNumber.parseFloat%2CArray.prototype.find%2CArray.prototype.includes",
+   "main.bfc4bcc4530458b1ddfa.js",
+   "polyfills.cc4681cbbf3e7e4ff0f2.js",
+   "runtime.1cb66d2da53ea6af0fc1.js",
+   "scripts.8f51f916e7ad490a1c3e.js",
+   "vendor.f786fc1b9197a9cdcb6d.js"
+  ]
+ },
+ "issuer_19": {
+  "ref": "http://sitc.sinopac.com/SinopacEtfs/",
+  "codes": [
+   "006204",
+   "00836B",
+   "00856B",
+   "00857B",
+   "00858"
+  ],
+  "final": "https://sitc.sinopac.com/SinopacEtfs/",
+  "status": 200,
+  "bytes": 132539,
+  "hits": [
+   "/SinopacEtfs/EtfApi/GetEstNavDatatime",
+   "/SinopacEtfs/EtfApi/GetNewEstNavExRate",
+   "/SinopacEtfs/EtfApi/ListEtfEstNavs"
+  ],
+  "scripts": [
+   "/SinopacEtfs/Content/js/estCommon.js?v=639327268462476509",
+   "/SinopacEtfs/Content/js/estNavN1.js?v=639327268462476509",
+   "/SinopacEtfs/bundles/jquery?v=FmX5lwof5LEg-7uV2c-EcZvZjeOEXDc47e-ufg0oqoY1",
+   "/SinopacEtfs/bundles/modernizr?v=inCVuEFe6J4Q07A0AcRsbJic_UE5MwpRMNGcOtk94TE1",
+   "/SinopacEtfs/bundles/sitcjs?v=0d6vzYI6CuDYm28GQdQKStXsugObpRURtsVLIU7d-Js1",
+   "https://www.googletagmanager.com/gtag/js?id=G-VMERFLBV4M"
+  ]
+ },
+ "issuer_20": {
+  "ref": "https://www.fhtrust.com.tw/ETF/etf_data_value",
+  "codes": [
+   "00998A",
+   "00991A",
+   "00986D",
+   "00949",
+   "00929"
+  ],
+  "final": "https://www.fhtrust.com.tw/ETF/etf_data_value",
+  "status": 200,
+  "bytes": 8106,
+  "hits": [],
+  "scripts": []
+ },
+ "issuer_21": {
+  "ref": "https://www.uobam.com.tw/fund/etf/estimate",
+  "err": "SSLError(MaxRetryError(\"HTTPSConnectionPool(host='www.uobam.com.tw', port=443): Max retries exceeded with url: /fund/etf/estimate (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1011)')))\"))"
+ },
+ "issuer_22": {
+  "ref": "https://www.capitalfund.com.tw/etf/transaction/networth",
+  "codes": [
+   "00643",
+   "00678",
+   "00685L",
+   "00686R",
+   "00714"
+  ],
+  "final": "https://www.capitalfund.com.tw/etf/transaction/networth",
+  "status": 200,
+  "bytes": 427428,
+  "hits": [
+   "/capital/other/consumer-dispute",
+   "/capital/other/friendly-service",
+   "/capital/other/governance",
+   "/capital/other/protect",
+   "/capital/other/salespipeline",
+   "/capital/other/sitemap",
+   "/capital/other/statement",
+   "/english/capital/about",
+   "https://fonts.googleapis.com",
+   "https://www.capitalfund.com.tw/ETF_Area/index_en",
+   "https://www.capitalfund.com.tw/service/news/665",
+   "https://www.facebook.com/Capitalfund.tw"
+  ],
+  "scripts": [
+   "/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=1&cb=161304118",
+   "https://connect.facebook.net/zh_TW/sdk.js#xfbml=1&amp;version=v10.0",
+   "main.4cdf6565a32de986.js",
+   "polyfills.8802324a8dce8fa6.js",
+   "runtime.557a03609d7cee4e.js",
+   "scripts.d456c2f86376cad3.js"
+  ]
+ },
+ "issuer_23": {
+  "ref": "https://www.megafunds.com.tw/MEGA/etf/trade_estimate_terms.aspx",
+  "codes": [
+   "00690"
+  ],
+  "final": "https://www.megafunds.com.tw/MEGA/etf/trade_estimate_terms.aspx",
+  "status": 403,
+  "bytes": 432,
+  "hits": [],
+  "scripts": []
+ }
+}

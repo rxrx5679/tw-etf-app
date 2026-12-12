@@ -1,0 +1,154 @@
+{
+ "https://www.jkoam.com/etf/predict": [
+  "00693U",
+  "00715L",
+  "00763U",
+  "00992B"
+ ],
+ "https://www.tsit.com.tw/ETF/Home/EstimateTerms": [
+  "00416A",
+  "00703",
+  "00734B",
+  "00775B",
+  "00842B"
+ ],
+ "https://www.fsitc.com.tw/ETFList.aspx#TabLinkdivEditTab1": [
+  "00408A",
+  "00994A",
+  "00981B",
+  "00910",
+  "00834B"
+ ],
+ "http://www.ctbcinvestments.com/Product/ETFBusiness": [
+  "00406A",
+  "00752",
+  "00753L",
+  "00772B",
+  "00773B"
+ ],
+ "https://www.ezmoney.com.tw/ETF/Transaction/RiskDisclosure?actionName=Estimate": [
+  "00757",
+  "00853B",
+  "00931B",
+  "00939",
+  "00966B"
+ ],
+ "https://www.ftft.com.tw/etf/estimate": [
+  "00899",
+  "00905",
+  "00961",
+  "00982B",
+  "009831"
+ ],
+ "https://www.nomurafunds.com.tw/ETFWEB/inav": [
+  "00980A",
+  "00985A",
+  "00999A",
+  "00935",
+  "00944"
+ ],
+ "https://www.esunam.com/ETF/trad-info": [
+  "009803",
+  "009810",
+  "00988B",
+  "009827",
+  "00413A"
+ ],
+ "https://www.usitc.com.tw/CustCenter/InstantNav_Preview": [
+  "009804",
+  "009825"
+ ],
+ "https://www.kgifund.com.tw/Fund/RealTimeNav": [
+  "00407A",
+  "009816",
+  "00981T",
+  "00980T",
+  "00952"
+ ],
+ "https://www.hnfunds.com.tw/etf/overview/": [
+  "009808",
+  "009818",
+  "009822"
+ ],
+ "https://etf.allianzgi.com.tw/instant-estimated": [
+  "00984A",
+  "00993A",
+  "00402A",
+  "00412A"
+ ],
+ "https://www.abfunds.com.tw/zh-tw/etfs/inav.html": [
+  "00404A",
+  "00423A",
+  "00425A",
+  "00980D",
+  "00984D"
+ ],
+ "https://am.jpmorgan.com/tw/zh/asset-management/twetf/funds/inav/": [
+  "00422A",
+  "00989A",
+  "00401A",
+  "00421A"
+ ],
+ "https://www.blackrock.com/tw/ishares/inav": [
+  "009813",
+  "00985D",
+  "009826",
+  "00991B",
+  "009834"
+ ],
+ "https://www.schroders.com/zh-tw/tw/individual/fund-centre/etf/?language=zh-tw&location=tw&channel=etf&clientId=schdr&clientVersion=v1&r=%2Ffund%2Fsearch%2Ffilter%2F&tabIndex=2&pageIndex=0&searchText=": [
+  "00419A"
+ ],
+ "https://websys.fsit.com.tw/FubonETF/Trade/Estimate.aspx": [
+  "00717",
+  "009802",
+  "00900",
+  "00892",
+  "009809"
+ ],
+ "https://www.yuantaetfs.com/tradeInfo/INav": [
+  "0050",
+  "0051",
+  "0053",
+  "0055",
+  "0056"
+ ],
+ "https://www.cathaysite.com.tw/ETF/estimate": [
+  "00400A",
+  "00636",
+  "00636K",
+  "00655L",
+  "00656R"
+ ],
+ "http://sitc.sinopac.com/SinopacEtfs/": [
+  "006204",
+  "00836B",
+  "00856B",
+  "00857B",
+  "00858"
+ ],
+ "https://www.fhtrust.com.tw/ETF/etf_data_value": [
+  "00998A",
+  "00991A",
+  "00986D",
+  "00949",
+  "00929"
+ ],
+ "https://www.uobam.com.tw/fund/etf/estimate": [
+  "00918",
+  "00959B",
+  "00983B",
+  "00984B",
+  "009815"
+ ],
+ "https://www.capitalfund.com.tw/etf/transaction/networth": [
+  "00643",
+  "00678",
+  "00685L",
+  "00686R",
+  "00714"
+ ],
+ "https://www.megafunds.com.tw/MEGA/etf/trade_estimate_terms.aspx": [
+  "00690"
+ ]
+}
