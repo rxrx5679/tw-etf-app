@@ -1,0 +1,33 @@
+name: daily
+on:
+  schedule:
+    - cron: "40 9 * * 1-5"   # 17:40 Asia/Taipei, weekdays
+    - cron: "10 13 * * 1-5"  # 21:10 Asia/Taipei retry (NAV / insti published later)
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "backfill history (1 = yes)"
+        default: "0"
+concurrency: { group: daily, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: build
+        run: |
+          if [ "${{ github.event.inputs.backfill }}" = "1" ]; then python -m pipeline.build --backfill; else python -m pipeline.build; fi
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state dist || true
+          git diff --cached --quiet || git commit -m "data: daily refresh $(date -u +%F)"
+          git pull --rebase -X ours || true
+          git push
