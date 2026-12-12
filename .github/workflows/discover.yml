@@ -1,6 +1,9 @@
 name: discover
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        default: scripts/discover.py
 permissions:
   contents: write
 jobs:
@@ -12,7 +15,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests
-      - run: python scripts/discover.py
+      - run: python ${{ inputs.script }}
       - name: commit
         run: |
           git config user.name "github-actions[bot]"
