@@ -1,0 +1,3 @@
+ajaxChartURL=
+ajaxEtfInfoChart
+ajaxPerformance
