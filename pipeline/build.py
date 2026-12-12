@@ -236,6 +236,16 @@ def src_divs(divs, codes, years_back=1):
             if c not in codes or "息" not in row[i_k]:
                 continue
             add_div(divs, c, roc2iso(row[i_d]), num(row[i_v]))
+    for y in range(today.year - years_back, today.year + 1):
+        j = jget(f"https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate={y}/01/01&endDate={y}/12/31&response=json", gap=3)
+        for t in (j or {}).get("tables", []):
+            f = t.get("fields") or []
+            i_v = f.index("息值") if "息值" in f else 6
+            i_k = f.index("權/息") if "權/息" in f else 8
+            for row in t.get("data", []):
+                c = row[1].strip()
+                if c in codes and "息" in row[i_k]:
+                    add_div(divs, c, roc2iso(row[0]), num(row[i_v]))
     for r in jget("https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL") or []:
         c = (r.get("Code") or "").strip()
         if c in codes and "息" in (r.get("Exdividend") or ""):
@@ -467,8 +477,8 @@ def main():
     for c in sorted(codesL):
         nav_chart(c, 12, state["nav"])
     src_insti_today(day, state["insti"], codes)
-    src_divs(state["divs"], codes, years_back=6 if do_backfill or not state["meta"].get("div_bf") else 0)
-    state["meta"]["div_bf"] = 1
+    src_divs(state["divs"], codes, years_back=6 if do_backfill or not state["meta"].get("div_bf2") else 0)
+    state["meta"]["div_bf2"] = 1
     src_tdcc(state["tdcc"], codes)
     if do_backfill:
         backfill(state, codes, codesL, codesO)
@@ -484,7 +494,8 @@ def write_dist(etfs, allnav, prods, state, day):
         a = allnav.get(c, {})
         p = prods.get(c, {})
         e["navType"] = a.get("k")
-        full_wo_issuer = re.sub(r"^(中國信託|中信|兆豐|國泰|富邦|元大|群益|復華|台新|凱基|永豐|野村|統一|第一金|富蘭克林華美|大華銀|貝萊德|聯博|玉山|摩根|安聯|街口|華南永昌|聯邦|施羅德|新光|合庫|國票|宏利|保德信|路博邁|中租|鋒裕匯理|景順|台中銀)", "", e["full"])
+        full_wo_issuer = re.sub(r"^.*傘型證券投資信託基金之", "", e["full"])
+        full_wo_issuer = re.sub(r"^(中國信託|中信|兆豐|國泰|富邦|元大|群益|復華|台新|凱基|永豐|野村|統一|第一金|富蘭克林華美|大華銀|貝萊德|聯博|玉山|摩根|安聯|街口|華南永昌|聯邦|施羅德|新光|合庫|國票|宏利|保德信|路博邁|中租|鋒裕匯理|景順|台中銀)", "", full_wo_issuer)
         e["_text"] = (e["name"] + " " + full_wo_issuer + " " + (e["index"] if e["index"] not in ("不適用",) else "") + " " + (p.get("index") or "")).lower()
         st = C.structural(e)
         e["_struct"] = st
