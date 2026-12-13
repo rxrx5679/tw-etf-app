@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>台股 ETF 介紹</title>
-<meta name="claude:search" content="台股 ETF 介紹與分類工具，收錄上市與上櫃全部 ETF，每天更新股價、淨值、折溢價、三大法人、集保大戶與配息紀錄。可依分類、投資方向與殖利率、規模、漲跌等條件疊加篩選，並把喜歡的 ETF 加入自選。黑白為底、紅綠標示漲跌的手機優先方格介面，類似看盤 app 的 ETF 百科。">
+<title>台股雷達</title>
+<meta name="claude:search" content="台股雷達：收錄上市與上櫃全部 ETF 和個股，每天更新股價、淨值、折溢價、三大法人、集保大戶與配息紀錄。可依分類、產業、投資方向與殖利率、規模、本益比、漲跌等條件疊加篩選，有自選、配息與定期定額試算、一次投入配置建議和潛力觀察名單。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -286,7 +286,7 @@ function home(){
   const nw=uni(HOMEU).filter(e=>e.new);
   const q=homeQ.trim().toLowerCase();
   const gs=GROUPS.filter(g=>g.u==HOMEU&&g.key!='新上市'&&g.key!='k:新上市');
-  app.innerHTML=`<header class="hero"><div class="wrap"><h1>台股 ETF 介紹</h1><p>${ETF.length} 檔 ETF${STK.length?` · ${STK.length} 檔上市櫃個股`:''} · 收盤資料 ${esc(META.day||'')} · 更新於 ${esc(META.updated||'')}</p></div></header>
+  app.innerHTML=`<header class="hero"><div class="wrap"><h1>台股雷達</h1><p>${ETF.length} 檔 ETF${STK.length?` · ${STK.length} 檔上市櫃個股`:''} · 收盤資料 ${esc(META.day||'')} · 更新於 ${esc(META.updated||'')}</p></div></header>
   <div class="wrap">
     <input type="search" id="q" placeholder="搜尋代號、名稱、產業、指數或發行公司" value="${esc(homeQ)}" autocomplete="off">
     <div id="qres">${qHtml(q)}</div>
