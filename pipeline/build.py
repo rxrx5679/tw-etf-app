@@ -554,7 +554,7 @@ def write_dist(etfs, allnav, prods, state, day):
             "pr": nv[-1][2] if nv and nv[-1][0] == e.get("qdate") and nv[-1][2] is not None else None,
             "en": a.get("est"), "ep": a.get("prem"),
             "aum": aum, "ho": p.get("holders"), "v20": m["vol20"], "r1m": m["r1m"], "r3m": m["r3m"], "r1y": m["r1y"],
-            "sg": m["sigma"], "d12": m["div12"], "y": m["yld"], "fq": m["freq"], "dl": m["dl"], "ag": age, "new": is_new,
+            "sg": m["sigma"], "d12": m["div12"], "y": m["yld"], "fq": m["freq"], "dl": m["dl"], "ay": [a[2] for a in m["annual"][-4:] if a[2] is not None], "ag": age, "new": is_new,
             "s": st, "th": th,
         }
         out.append(row)

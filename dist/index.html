@@ -405,10 +405,10 @@ const payMonths=e=>[...new Set((e.dl||[]).map(r=>+r[0].slice(5,7)))].sort((a,b)=
 function startYM(){const [y,m]=(META.day||'2026-01-01').split('-').map(Number);return m==12?[y+1,1]:[y,m+1]}
 // buy whole shares at the start of each month at the latest close (leftover cash carries over);
 // a month pays only if an ETF went ex-dividend in that calendar month over the past 12 months
-function simulate(rows,n,re){
+function simulate(rows,n,re,scale){
   const [y0,m0]=startYM();
   const st=rows.map(r=>({e:BY[r.c],a:r.amt,sh:0,cash:0,got:0})).filter(s=>s.e&&s.e.p>0&&s.a>0);
-  for(const s of st)s.pm=perMonth(s.e);
+  for(const s of st){s.pm=perMonth(s.e);if(scale)s.pm=s.pm.map(v=>v*(scale[s.e.c]??1))}
   const months=[];let inv=0;
   for(let k=0;k<n;k++){
     const mi=(m0-1+k)%12,y=y0+Math.floor((m0-1+k)/12);let div=0;const by=[];
@@ -506,10 +506,16 @@ function planPage(){
   <h3>每組挑哪一檔</h3><div class="seg" style="flex-wrap:wrap">${[['y','殖利率最高'],['aum','規模最大'],['sg','波動最低']].map(([k,l])=>`<button data-cs="${k}" aria-pressed="${COMBO.s==k}">${l}</button>`).join('')}</div>
   <h3>金額怎麼分</h3><div class="seg" style="flex-wrap:wrap">${[['even','每月領息最平均'],['same','三檔金額相同']].map(([k,l])=>`<button data-ca="${k}" aria-pressed="${COMBO.a==k}">${l}</button>`).join('')}</div>
   <div id="cout">${comboOut()}</div>
+  <h2 id="utop">不限檔數</h2>
+  <p class="empty">用同樣的每月投入和類型，讓它照你選的目標，自己決定要買幾檔、各放多少，再和上面的三檔組合比較。</p>
+  <h3>以什麼為目標</h3><div class="seg" style="flex-wrap:wrap">${GOALS.map(([k,l])=>`<button data-ugoal="${k}" aria-pressed="${UNL.goal==k}">${l}</button>`).join('')}</div>
+  <h3>每檔每月至少投入</h3><div class="seg" style="flex-wrap:wrap">${[1000,3000,5000,10000].map(v=>`<button data-umin="${v}" aria-pressed="${UNL.min==v}">${f0(v)} 元</button>`).join('')}</div>
+  <h3>單檔最多占</h3><div class="seg" style="flex-wrap:wrap">${[30,40,50,100].map(v=>`<button data-ucap="${v}" aria-pressed="${UNL.cap==v}">${v==100?'不限':v+'%'}</button>`).join('')}</div>
+  <div id="uout">${unlOut()}</div>
   </div>`;
   bindPlan();
   const ca=$('#camt');
-  ca.oninput=()=>{COMBO.amt=parseAmt(ca.value);$('#cout').innerHTML=comboOut()};
+  ca.oninput=()=>{COMBO.amt=parseAmt(ca.value);$('#cout').innerHTML=comboOut();$('#uout').innerHTML=unlOut()};
   ca.onchange=()=>{ca.value=COMBO.amt?f0(COMBO.amt):'';lsSet('etf-combo',COMBO)};
 }
 function savePlan(){lsSet('etf-plan',PLAN)}
@@ -538,15 +544,145 @@ function planClick(t){
   if(d.pn){PLAN.n=+d.pn;planRedraw();return true}
   if('pre' in d){PLAN.re=!PLAN.re;planRedraw();return true}
   if(d.pone){PLAN.rows=[{c:d.pone,amt:COMBO.amt||10000}];planRedraw(true);return true}
-  const cs=()=>{lsSet('etf-combo',COMBO);$('#cout').innerHTML=comboOut();for(const [a,k] of [['ct','t'],['cs','s'],['ca','a']])for(const b of document.querySelectorAll(`[data-${a}]`))b.setAttribute('aria-pressed',COMBO[k]==b.dataset[a])};
+  const cs=()=>{lsSet('etf-combo',COMBO);$('#cout').innerHTML=comboOut();$('#uout').innerHTML=unlOut();for(const [a,k] of [['ct','t'],['cs','s'],['ca','a']])for(const b of document.querySelectorAll(`[data-${a}]`))b.setAttribute('aria-pressed',COMBO[k]==b.dataset[a])};
   if(d.ct){COMBO.t=d.ct;COMBO.pick={};cs();return true}
   if(d.cs){COMBO.s=d.cs;COMBO.pick={};cs();return true}
   if(d.ca){COMBO.a=d.ca;cs();return true}
   if(d.cpick){const [i,c]=d.cpick.split(':');COMBO.pick[i]=c;cs();return true}
+  const us=()=>{lsSet('etf-unl',UNL);$('#uout').innerHTML=unlOut();for(const [a,k] of [['umin','min'],['ucap','cap'],['ugoal','goal']])for(const b of document.querySelectorAll(`[data-${a}]`))b.setAttribute('aria-pressed',String(UNL[k])==b.dataset[a])};
+  if(d.ugoal){UNL.goal=d.ugoal;us();return true}
+  if(d.umin){UNL.min=+d.umin;us();return true}
+  if(d.ucap){UNL.cap=+d.ucap;us();return true}
+  if('uapply' in d){const r=unlSolve();if(r){PLAN.rows=r;PLAN.n=Math.max(PLAN.n,24);planRedraw(true)}return true}
   if('capply' in d){const {groups}=comboPick();if(groups.every(x=>x.ch)){PLAN.rows=comboAlloc(groups.map(x=>x.ch),COMBO.amt);PLAN.n=Math.max(PLAN.n,24);planRedraw(true)}return true}
   return false;
 }
 
+/* ---------- 不限檔數 ---------- */
+// conservative yield: median of the last (up to) 4 calendar-year yields, or the lowest one with under 3 years of history;
+// never above the trailing 12-month yield, so one unusually big year doesn't drive the pick
+function susY(e){
+  const ay=(e.ay||[]).filter(v=>v>0).sort((a,b)=>a-b),k=ay.length;
+  const s=k>=3?(k%2?ay[(k-1)/2]:(ay[k/2-1]+ay[k/2])/2):k?ay[0]:0;
+  return Math.max(0,Math.min(e.y||0,s));
+}
+// past 12 months total return in %: price change plus dividends received on a share bought a year ago
+const totR=e=>e.r1y==null?null:e.r1y+(e.y||0)*(1+e.r1y/100);
+// maximize c·x subject to A x <= b, x >= 0, with b >= 0 (dense simplex, first-improving entering column)
+function simplexMax(c,A,b){
+  const m=A.length,n=c.length,W=n+m;
+  const T=A.map((r,i)=>{const row=new Float64Array(W+1);r.forEach((v,j)=>row[j]=v);row[n+i]=1;row[W]=b[i];return row});
+  const z=new Float64Array(W+1);c.forEach((v,j)=>z[j]=-v);
+  const basis=Array.from({length:m},(_,i)=>n+i);
+  for(let it=0;it<5000;it++){
+    let pc=-1;for(let j=0;j<W;j++)if(z[j]<-1e-10){pc=j;break}
+    if(pc<0)break;
+    let pr=-1,best=Infinity;
+    for(let i=0;i<m;i++){const a=T[i][pc];if(a>1e-10){const r=T[i][W]/a;if(r<best-1e-12||(Math.abs(r-best)<=1e-12&&basis[i]<basis[pr])){best=r;pr=i}}}
+    if(pr<0)return null;
+    const P=T[pr],pv=P[pc];for(let j=0;j<=W;j++)P[j]/=pv;
+    for(let i=0;i<m;i++)if(i!==pr){const f=T[i][pc];if(f)for(let j=0;j<=W;j++)T[i][j]-=f*P[j]}
+    const f=z[pc];for(let j=0;j<=W;j++)z[j]-=f*P[j];
+    basis[pr]=pc;
+  }
+  const x=new Array(n).fill(0);basis.forEach((bj,i)=>{if(bj<n)x[bj]=T[i][W]});return {x,val:z[W]};
+}
+let UNL=lsGet('etf-unl',{});UNL={min:3000,cap:40,goal:'tr',...UNL};
+const GOALS=[['tr','總報酬最高'],['inc','每月領息最多'],['even','每月領息最穩'],['risk','風險調整後最好']];
+const EVEN_RHO=0.5; // every month must get at least half of an average month
+function unlCands(){
+  const C=ETF.filter(e=>!e.s.includes('levinv')&&!e.s.includes('futures')&&(e.ag||0)>=1&&(e.aum||0)>=20&&(e.dl||[]).length&&e.p>0&&susY(e)>0
+    &&(COMBO.t=='any'||e.s.includes(COMBO.t))&&((UNL.goal!='tr'&&UNL.goal!='risk')||(totR(e)!=null&&(UNL.goal!='risk'||e.sg>0))));
+  const byIx={};let dup=0;
+  for(const e of C){const k=(e.ix||'').replace(/\s/g,'')||e.c;if(!byIx[k])byIx[k]=e;else{dup++;if((e.aum||0)>(byIx[k].aum||0))byIx[k]=e}}
+  return {list:Object.values(byIx),dup};
+}
+// per-ETF score that the goal maximizes (per unit of budget); income uses conservative yields
+function goalScore(e){
+  if(UNL.goal=='tr')return totR(e)/100;
+  if(UNL.goal=='risk')return totR(e)/e.sg;
+  return susY(e)/100;
+}
+function lpMix(pool,cap){
+  const k=pool.length;if(!k)return null;
+  const A=[],b=[];let c;
+  if(UNL.goal=='even'){ // maximize the lowest month first, then total income
+    c=[12,...pool.map(o=>0.25*o.Y)];
+    for(let mi=0;mi<12;mi++){A.push([1,...pool.map(o=>-o.v[mi])]);b.push(0)}
+    A.push([0,...pool.map(()=>1)]);b.push(1);
+    pool.forEach((o,i)=>{const r=new Array(k+1).fill(0);r[i+1]=1;A.push(r);b.push(cap)});
+    const s=simplexMax(c,A,b);return s&&{x:s.x.slice(1),val:s.val};
+  }
+  c=pool.map(o=>o.s);
+  for(let mi=0;mi<12;mi++){A.push(pool.map(o=>EVEN_RHO/12*o.Y-o.v[mi]));b.push(0)}
+  A.push(pool.map(()=>1));b.push(1);
+  pool.forEach((o,i)=>{const r=new Array(k).fill(0);r[i]=1;A.push(r);b.push(cap)});
+  return simplexMax(c,A,b);
+}
+// LP, then enforce the per-fund minimum: drop the smallest holding and re-solve on what is left,
+// then try swapping in each other candidate and keep any swap that scores better
+function unlSolve(){
+  const B=COMBO.amt;if(!(B>0))return null;
+  const minF=Math.min(1,(UNL.min||0)/B),cap=Math.max(UNL.cap/100,minF,0.01);
+  const all=unlCands().list.map(e=>{const f=e.y>0?susY(e)/e.y:0,v=perMonth(e).map(x=>x/e.p*f);return {e,v,Y:v.reduce((a,b)=>a+b,0),s:goalScore(e)}});
+  const repair=set=>{
+    let S=set.slice();
+    for(let g=0;g<60&&S.length;g++){
+      const r=lpMix(S,cap);if(!r)return null;
+      const keep=S.map((o,i)=>[o,r.x[i]]).filter(p=>p[1]>1e-7);
+      const low=keep.filter(p=>p[1]<minF-1e-9);
+      if(!low.length)return {S:keep.map(p=>p[0]),x:keep.map(p=>p[1]),val:r.val};
+      low.sort((p,q)=>p[1]-q[1]);S=keep.map(p=>p[0]).filter(o=>o!==low[0][0]);
+    }
+    return null;
+  };
+  const first=lpMix(all,cap);if(!first)return null;
+  let best=repair(all.filter((o,i)=>first.x[i]>1e-7));
+  if(!best)return null;
+  const others=all.filter(o=>!best.S.includes(o)).sort((p,q)=>q.s-p.s).slice(0,40);
+  for(let round=0;round<4;round++){
+    let imp=null;
+    for(const o of others){if(best.S.includes(o))continue;const r=repair([...best.S,o]);if(r&&r.val>(imp||best).val+1e-9)imp=r}
+    if(!imp)break;best=imp;
+  }
+  const sum=best.x.reduce((s,a)=>s+a,0);if(!(sum>0))return null;
+  const amts=best.x.map(a=>Math.round(B*a/sum/100)*100);
+  let big=0;amts.forEach((v,i)=>{if(v>amts[big])big=i});amts[big]+=B-amts.reduce((s,v)=>s+v,0);
+  return best.S.map((o,i)=>({c:o.e.c,amt:amts[i]})).filter(r=>r.amt>0).sort((p,q)=>q.amt-p.amt);
+}
+function consScale(rows){const f={};for(const r of rows){const e=BY[r.c];f[r.c]=e&&e.y>0?susY(e)/e.y:0}return f}
+function mixStats(rows){
+  const y2=simulate(rows,24,false).months.slice(12),vals=y2.map(x=>x.div);
+  const cy2=simulate(rows,24,false,consScale(rows)).months.slice(12);
+  const B=rows.reduce((s,r)=>s+r.amt,0)||1,wavg=f=>{let s=0,w=0;for(const r of rows){const v=f(BY[r.c]);if(v!=null){s+=v*r.amt;w+=r.amt}}return w?s/w:null};
+  return {y2,vals,avg:vals.reduce((a,b)=>a+b,0)/12,min:Math.min(...vals),max:Math.max(...vals),paid:vals.filter(v=>v>0).length,
+    cons:cy2.reduce((a,x)=>a+x.div,0)/12,tr:wavg(totR),sg:wavg(e=>e.sg),sy:wavg(susY)};
+}
+function unlOut(){
+  const B=COMBO.amt;if(!(B>0))return '';
+  const rows=unlSolve();
+  if(!rows)return '<p class="note">照目前的條件配不出組合，可以把每檔下限調低，或類型改成「不限」。</p>';
+  const S=mixStats(rows),{dup}=unlCands();
+  const {groups}=comboPick();const three=groups.every(x=>x.ch)?comboAlloc(groups.map(x=>x.ch),B):null;const T3=three?mixStats(three):null;
+  const cmp=(l,a,b)=>`<tr><td>${l}</td><td>${a}</td><td>${b}</td></tr>`,yen=v=>v==null?'—':f0(v)+' 元',pc=v=>v==null?'—':pctS(v);
+  const gl=Object.fromEntries(GOALS)[UNL.goal];
+  const why={tr:'以過去一年總報酬（價格漲跌加配息）最高為目標',inc:'以每年領息最多為目標（用保守殖利率）',even:'先把領最少的那個月盡量拉高，其次才看一年總共領多少',risk:'以「過去一年總報酬 ÷ 一年股價波動度」最高為目標，同樣的報酬下波動越小越好'}[UNL.goal];
+  return `<p style="margin:10px 0">目標「${esc(gl)}」，它選了 <b>${rows.length} 檔</b>。</p>
+  <div class="scroll"><table><thead><tr><th>ETF</th><th>每月投入</th><th>配息月份</th><th>保守殖利率</th><th>近一年總報酬</th></tr></thead><tbody>${rows.map(r=>{const e=BY[r.c];return `<tr><td><button data-etf="${esc(e.c)}" style="min-height:36px;padding:0 8px">${esc(e.c)} ${esc(e.n)}</button></td><td>${f0(r.amt)}</td><td>${payMonths(e).length>=11?'每月':payMonths(e).join('、')+' 月'}</td><td>${f2(susY(e))}%</td><td class="${sign(totR(e))}">${pc(totR(e))}</td></tr>`}).join('')}</tbody></table></div>
+  <h3>第二年每個月領息（依除息月份）</h3>${nBars(S.vals,S.y2.map(x=>x.m+'月'))}
+  <h3>和三檔組合比較（每月投入 ${f0(B)} 元，投入滿一年後）</h3>
+  <div class="scroll"><table><thead><tr><th></th><th>三檔組合</th><th>不限檔數</th></tr></thead><tbody>
+  ${cmp('檔數',three?'3 檔':'—',rows.length+' 檔')}
+  ${cmp('每月平均領息（照過去一年配息）',T3?yen(T3.avg):'—',yen(S.avg))}
+  ${cmp('每月平均領息（保守估計）',T3?yen(T3.cons):'—',yen(S.cons))}
+  ${cmp('領最少的月份',T3?yen(T3.min):'—',yen(S.min))}
+  ${cmp('領最多的月份',T3?yen(T3.max):'—',yen(S.max))}
+  ${cmp('近一年總報酬（加權）',T3?pc(T3.tr):'—',pc(S.tr))}
+  ${cmp('一年股價波動度（加權平均）',T3&&T3.sg!=null?f2(T3.sg,1)+'%':'—',S.sg!=null?f2(S.sg,1)+'%':'—')}
+  </tbody></table></div>
+  <p style="margin-top:12px"><button class="primary" data-uapply>把這 ${rows.length} 檔套用到定期定額試算</button></p>
+  <p class="empty">怎麼算：${why}。條件是每個月都要有息${UNL.goal=='even'?'':'，而且每個月至少領到平均月份的一半'}，每檔每月至少 ${f0(UNL.min)} 元、單檔最多占 ${UNL.cap==100?'不限':UNL.cap+'%'}；分不到下限的就拿掉重算，再試著換進其他檔，有更好就換，所以最後是 ${rows.length} 檔。「保守殖利率」是近 4 年每年殖利率的中位數（不到 3 年的取最低那年），而且不超過近一年殖利率，避免被某一年特別多的配息帶著走。${UNL.goal=='tr'||UNL.goal=='risk'?'總報酬只有一年的歷史可算，過去漲多的不代表之後還會漲。':''}追蹤同一個指數的只留規模最大的一檔${dup?`（這次排除 ${dup} 檔）`:''}。交易所沒有每天公開各檔持股，所以沒辦法比對不同指數之間的持股重疊，例如多檔半導體或高股息 ETF 可能持有很多相同的股票。這是用過去資料推估，不是投資建議。</p>`;
+}
 /* ---------- routing & events ---------- */
 let prevHash='';
 function route(){
