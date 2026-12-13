@@ -562,7 +562,7 @@ def write_dist(etfs, allnav, prods, state, day):
         shards[sh][c] = {
             "px": [[r[0], r[1], r[2]] for r in px[-260:]],
             "nav": [[r[0], r[1], r[2]] for r in nv[-260:]],
-            "in": state["insti"].get(c, [])[-60:],
+            "in": state["insti"].get(c, [])[-250:],
             "dv": dv, "an": m["annual"],
             "td": state["tdcc"].get(c, [])[-52:],
         }
