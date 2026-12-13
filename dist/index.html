@@ -67,6 +67,13 @@ svg{display:block;width:100%}
 .seg{display:flex;gap:6px;margin:6px 0}
 .seg button{min-height:36px;padding:0 12px;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.mbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end;height:150px;margin:6px 0 10px}
+.mbars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:2px}
+.mbars i{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;min-height:1px}
+.mbars span{font-size:11px;color:var(--mute);white-space:nowrap}
+.mbars .mv{font-size:10px;color:var(--ink);writing-mode:vertical-rl;transform:rotate(180deg)}
+.amtrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input.amt{font:inherit;font-size:16px;min-height:44px;width:11em;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
 .foot{font-size:13px;color:var(--mute);margin-top:30px}
 .hide{display:none}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -136,6 +143,7 @@ let DB=null,UID=null;
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 WATCH=new Set(lsGet('etf-watch',[]));STACK=new Set(lsGet('etf-stack',[]));
+let AMT=lsGet('etf-amt',{});
 async function initDB(){
   try{
     const c=window.claude;if(!c?.use)return;
@@ -145,17 +153,62 @@ async function initDB(){
     const col=db.collection('data/users/'+UID);
     col.onSnapshot(snap=>{
       if(snap.metadata?.fromCache&&!snap.docs.length)return;
-      const s=new Set();for(const d of snap.docs){const v=d.data();if(v&&v.w)s.add(d.id)}
+      const s=new Set();for(const d of snap.docs){const v=d.data();if(v&&v.w){s.add(d.id);if(v.amt>0)AMT[d.id]=v.amt}}lsSet('etf-amt',AMT);
       // first sync: carry over anything saved only on this device
       if(!initDB.synced){initDB.synced=1;for(const c of WATCH)if(!s.has(c)){s.add(c);col.doc(c).set({w:1,at:Date.now()}).catch(()=>{})}}
-      WATCH=s;lsSet('etf-watch',[...s]);route();
+      WATCH=s;lsSet('etf-watch',[...s]);
+      if(document.activeElement?.classList?.contains('amt'))return; // don't redraw under someone typing
+      route();
     },()=>{});
   }catch(e){}
 }
 function toggleWatch(c){
   if(WATCH.has(c))WATCH.delete(c);else WATCH.add(c);
   lsSet('etf-watch',[...WATCH]);
-  if(DB&&UID){const d=DB.doc('data/users/'+UID+'/'+c);(WATCH.has(c)?d.set({w:1,at:Date.now()}):d.delete()).catch(()=>{})}
+  if(DB&&UID){const d=DB.doc('data/users/'+UID+'/'+c);(WATCH.has(c)?d.set({w:1,at:Date.now(),...(AMT[c]>0?{amt:AMT[c]}:{})}):d.delete()).catch(()=>{})}
+}
+
+function saveAmt(c,v){
+  if(v>0)AMT[c]=v;else delete AMT[c];
+  lsSet('etf-amt',AMT);
+  if(DB&&UID&&WATCH.has(c))DB.doc('data/users/'+UID+'/'+c).set({w:1,at:Date.now(),...(v>0?{amt:v}:{})}).catch(()=>{});
+}
+
+/* ---------- dividend estimate ---------- */
+// past 12 months of dividends (by ex-date) applied to whole shares the amount buys at the latest close
+function last12(dv){
+  const d=new Date((META.day||'2000-01-01')+'T00:00:00');d.setFullYear(d.getFullYear()-1);
+  const from=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return (dv||[]).filter(r=>r[0]>from&&r[0]<=(META.day||'9999'));
+}
+function estimate(e,dv,amount){
+  const sh=e.p>0?Math.floor(amount/e.p):0;
+  const pays=last12(dv).map(r=>({d:r[0],per:r[1],get:r[1]*sh}));
+  const year=pays.reduce((a,x)=>a+x.get,0);
+  const months=Array(12).fill(0);for(const x of pays)months[+x.d.slice(5,7)-1]+=x.get;
+  return {sh,cost:sh*e.p,pays,year,month:year/12,months,yld:amount>0?year/amount*100:null};
+}
+const parseAmt=v=>Math.max(0,Math.round(Number(String(v).replace(/[^0-9.]/g,''))||0));
+function monthBars(months){
+  const mx=Math.max(...months,1);
+  return `<div class="mbars">${months.map((v,i)=>`<div><span class="mv">${v?f0(v):''}</span><i style="height:${Math.round(v/mx*100)}%"></i><span>${i+1}月</span></div>`).join('')}</div>`;
+}
+function calcOut(e,dv,amount){
+  if(!(amount>0))return '<p class="empty">輸入金額就會算出來。</p>';
+  if(!(e.p>0))return '<p class="empty">目前沒有收盤價，無法試算。</p>';
+  const r=estimate(e,dv,amount);
+  if(r.sh<1)return `<p class="empty">這個金額買不到 1 股（目前每股 ${f2(e.p)} 元）。</p>`;
+  const lots=Math.floor(r.sh/1000),odd=r.sh%1000;
+  const head=`<p style="margin:8px 0">以 ${esc(META.day)} 收盤價 ${f2(e.p)} 元計，約可買 <b>${f0(r.sh)} 股</b>（${lots?lots+' 張 ':''}${odd?odd+' 股零股':''}），實際花 ${f0(r.cost)} 元。</p>`;
+  if(!r.pays.length)return head+'<p class="note">這檔過去一年沒有配息紀錄，所以估不出領息金額。</p>';
+  return head+`<div class="kv">
+    <div><span>平均每月</span><b>${f0(r.month)} 元</b></div>
+    <div><span>一年合計</span><b>${f0(r.year)} 元</b></div>
+    <div><span>每次（最近一次）</span><b>${f0(r.pays[r.pays.length-1].get)} 元</b></div>
+    <div><span>年化殖利率</span><b>${f2(r.yld)}%</b></div></div>
+    <h3>依除息月份（過去一年 ${r.pays.length} 次）</h3>${monthBars(r.months)}
+    <div class="scroll"><table><thead><tr><th>除息日</th><th>每股配息</th><th>你會領到</th></tr></thead><tbody>${r.pays.slice().reverse().map(x=>`<tr><td>${esc(x.d)}</td><td>${f2(x.per,3)}</td><td>${f0(x.get)} 元</td></tr>`).join('')}</tbody></table></div>
+    <p class="empty">這是用過去 12 個月實際配息推估，未來配息可能變多或變少。實際入帳通常在除息後約 2 到 4 週，單次領息滿 2 萬元會扣 2.11% 二代健保補充保費，另有匯費，未計入。</p>`;
 }
 
 /* ---------- render helpers ---------- */
@@ -177,6 +230,33 @@ function stackBar(){
 }
 const sorted=list=>[...list].sort((a,b)=>(b.aum||0)-(a.aum||0));
 
+async function watchCalc(w){
+  const dvs={};await Promise.all(w.map(async e=>{dvs[e.c]=(await shard(e.c)).dv||[]}));
+  const box=$('#wcalc');if(!box)return;
+  const draw=()=>{
+    const months=Array(12).fill(0);let year=0,amt=0;
+    const rows=w.map(e=>{const a=AMT[e.c]||0;const r=a>0&&e.p>0?estimate(e,dvs[e.c],a):null;if(r){r.months.forEach((v,i)=>months[i]+=v);year+=r.year;amt+=a}
+      return {e,a,r}});
+    return {rows,months,year,amt};
+  };
+  const render=()=>{
+    const {rows,months,year,amt}=draw();
+    box.innerHTML=`<div class="scroll"><table><thead><tr><th>ETF</th><th>投資金額</th><th>平均每月</th><th>一年</th></tr></thead><tbody>${rows.map(({e,a,r})=>`<tr><td><button class="lnk" data-etf="${esc(e.c)}" style="min-height:36px;padding:0 8px">${esc(e.c)} ${esc(e.n)}</button></td><td><input class="amt" data-wamt="${esc(e.c)}" inputmode="numeric" placeholder="輸入金額" value="${a?esc(f0(a)):''}" aria-label="${esc(e.n)} 投資金額" style="width:8.5em"></td><td class="wm">${r?f0(r.month):'—'}</td><td class="wy">${r?f0(r.year):'—'}</td></tr>`).join('')}</tbody></table></div>
+    <div id="wsum">${sumHtml(months,year,amt)}</div>`;
+    for(const inp of box.querySelectorAll('input[data-wamt]')){
+      inp.oninput=()=>{AMT[inp.dataset.wamt]=parseAmt(inp.value);const {rows,months,year,amt}=draw();rows.forEach(({r},i)=>{const tr=box.querySelectorAll('tbody tr')[i];tr.querySelector('.wm').textContent=r?f0(r.month):'—';tr.querySelector('.wy').textContent=r?f0(r.year):'—'});$('#wsum').innerHTML=sumHtml(months,year,amt)};
+      inp.onchange=()=>{const v=parseAmt(inp.value);inp.value=v?f0(v):'';saveAmt(inp.dataset.wamt,v)};
+    }
+  };
+  render();
+}
+function sumHtml(months,year,amt){
+  if(!(amt>0))return '';
+  return `<div class="kv" style="margin-top:10px"><div><span>總投入</span><b>${f0(amt)} 元</b></div><div><span>平均每月領息</span><b>${f0(year/12)} 元</b></div><div><span>一年合計</span><b>${f0(year)} 元</b></div><div><span>整體殖利率</span><b>${f2(year/amt*100)}%</b></div></div>
+  <h3>每個月合計（依除息月份）</h3>${monthBars(months)}
+  <p class="empty">用各檔過去 12 個月實際配息和最新收盤價推估，只算買得到的整股，未扣二代健保補充保費與匯費。未來配息可能不同。</p>`;
+}
+
 /* ---------- pages ---------- */
 let homeQ='',lastList='';
 function home(){
@@ -190,11 +270,13 @@ function home(){
     <input type="search" id="q" placeholder="搜尋代號、名稱、指數或發行公司" value="${esc(homeQ)}" autocomplete="off">
     <div id="qres">${q?`<div class="grid">${res.map(card).join('')||'<p class="empty">找不到符合的 ETF</p>'}</div>`:''}</div>
     <h2>自選</h2>${w.length?`<div class="row">${w.map(card).join('')}</div>`:'<p class="empty">還沒有自選。打開任一檔 ETF，按「加入自選」。</p>'}
+    ${w.length?`<h2>自選領息試算</h2><p class="empty">在每檔填上投資金額，算出整個自選每個月大約領多少。</p><div id="wcalc"><p class="empty">讀取配息紀錄中…</p></div>`:''}
     ${nw.length?`<h2>新上市</h2><div class="row">${sorted(nw).map(card).join('')}</div>`:''}
     <p class="empty" style="margin-top:22px">點方格看該類全部 ETF；按「+」可把不同條件疊加，例如「高股息 + 月配 + 殖利率6%以上」。</p>
     ${GROUPS.filter(g=>g.key!='新上市').map(g=>`<h2>${esc(g.name)}</h2><div class="tiles">${g.ids.map(tile).join('')}</div>`).join('')}
     <p class="foot">資料來源：臺灣證券交易所、證券櫃檯買賣中心、臺灣集中保管結算所公開資料，每個交易日自動更新。分類依 ETF 名稱與追蹤指數判定，一檔可同時屬於多個類別。本頁僅供參考，不構成投資建議。</p>
   </div>${stackBar()}`;
+  if(w.length)watchCalc(w);
   const qi=$('#q');qi.oninput=()=>{homeQ=qi.value;const qq=homeQ.trim().toLowerCase();const r=qq?ETF.filter(e=>(e.c+e.n+e.f+e.ix+e.is).toLowerCase().includes(qq)).slice(0,60):[];$('#qres').innerHTML=qq?`<div class="grid">${r.map(card).join('')||'<p class="empty">找不到符合的 ETF</p>'}</div>`:''};
 }
 function listPage(title,list,note){
@@ -293,10 +375,17 @@ async function detail(c){
     <div class="scroll"><table><thead><tr><th>年度</th><th>全年配息（元）</th><th>整年殖利率</th></tr></thead><tbody>${(d.an||[]).slice().reverse().map(r=>`<tr><td>${esc(r[0])}</td><td>${f2(r[1],3)}</td><td>${r[2]==null?'—':f2(r[2])+'%'}</td></tr>`).join('')||'<tr><td colspan="3">尚無配息紀錄</td></tr>'}</tbody></table></div>
     <p class="empty">整年殖利率＝當年配息合計 ÷ 當年最後一個交易日收盤價（今年用最新收盤價）。</p>
     <div class="scroll"><table><thead><tr><th>除息日</th><th>每單位配息（元）</th></tr></thead><tbody>${dv.slice(0,24).map(r=>`<tr><td>${esc(r[0])}</td><td>${f2(r[1],3)}</td></tr>`).join('')||'<tr><td colspan="2">尚無配息紀錄</td></tr>'}</tbody></table></div>
+    <h2>配息試算</h2>
+    <div class="amtrow"><label for="amt">投資金額（元）</label><input class="amt" id="amt" inputmode="numeric" value="${esc(f0(AMT[c]||100000))}"><span class="seg">${[50000,100000,300000,1000000].map(v=>`<button data-amtset="${v}">${v>=10000?v/10000+' 萬':v}</button>`).join('')}</span></div>
+    <div id="calc">${calcOut(e,d.dv,AMT[c]||100000)}</div>
     <h2>成分股與產業分類</h2>
     <p class="note">成分股進出紀錄、持股產業分類、台積電占比與前十大集中度需要每日持股明細。交易所、櫃買中心與集保都沒有提供全部 ETF 的免費每日持股資料，各投信網站格式也不同，所以這部分暫時沒有提供，也不會用估計值填充。</p>`;
   for(const s of document.querySelectorAll('svg.chart'))ro.observe(s);
   drawCharts();
+  const ai=$('#amt');
+  const upd=()=>{const v=parseAmt(ai.value);$('#calc').innerHTML=calcOut(e,d.dv,v);return v};
+  ai.oninput=upd;ai.onchange=()=>{const v=upd();ai.value=v?f0(v):'';saveAmt(c,v)};
+  detail.setAmt=v=>{ai.value=f0(v);upd();saveAmt(c,v)};
 }
 
 /* ---------- routing & events ---------- */
@@ -315,6 +404,7 @@ app.addEventListener('click',ev=>{
   if(t.dataset.cat){location.hash='cat-'+t.dataset.cat;return}
   if(t.dataset.add){const id=t.dataset.add;STACK.has(id)?STACK.delete(id):STACK.add(id);lsSet('etf-stack',[...STACK]);const y=scrollY;home();scrollTo(0,y);return}
   if(t.dataset.watch){toggleWatch(t.dataset.watch);t.textContent=WATCH.has(t.dataset.watch)?'★ 已自選':'☆ 加入自選';return}
+  if(t.dataset.amtset){detail.setAmt&&detail.setAmt(+t.dataset.amtset);return}
   if(t.dataset.mode){detail.mode=t.dataset.mode;detail(location.hash.slice(5));return}
   if(t.id=='home'){location.hash='';return}
   if(t.id=='back'){location.hash=lastList||'';return}
