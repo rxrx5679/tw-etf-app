@@ -8,6 +8,9 @@ on:
       backfill:
         description: "backfill history (1 = yes)"
         default: "0"
+      stocks:
+        description: "stocks: 0, probe, backfill"
+        default: "0"
 concurrency: { group: daily, cancel-in-progress: false }
 permissions: { contents: write }
 jobs:
@@ -19,11 +22,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install requests
+      - name: probe
+        if: github.event.inputs.stocks == 'probe'
+        run: python -m pipeline.probe
       - name: build
+        if: github.event.inputs.stocks != 'probe'
         run: |
           if [ "${{ github.event.inputs.backfill }}" = "1" ]; then python -m pipeline.build --backfill; else python -m pipeline.build; fi
       - name: commit
-        if: always()
+        if: always() && github.event.inputs.stocks != 'probe'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
