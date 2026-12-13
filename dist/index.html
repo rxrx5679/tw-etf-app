@@ -89,7 +89,7 @@ const f2=(v,d=2)=>v==null||isNaN(v)?'—':Number(v).toLocaleString('zh-TW',{mini
 const f0=v=>v==null?'—':Math.round(v).toLocaleString('zh-TW');
 const sign=v=>v==null?'':v>0?'up':v<0?'dn':'';
 const pctS=v=>v==null?'—':(v>0?'+':'')+f2(v)+'%';
-let ETF=[],META={},BY={},WATCH=new Set(),STACK=new Set(),SH={};
+let ETF=[],STK=[],ALL=[],META={},SMETA={},BY={},WATCH=new Set(),STACK=new Set(),SH={},SSH={},STKP=null,SSIG=null,SFAIL=0;
 const app=$('#app');
 
 /* ---------- categories ---------- */
@@ -101,8 +101,8 @@ const rng=(key,edges,labels,unit='')=>labels.map((l,i)=>[l,e=>{const v=e[key];if
 let CATS={},GROUPS=[];
 function buildCats(){
   CATS={};GROUPS=[];
-  const add=(g,id,label,fn,na)=>{CATS[id]={id,label,fn,g,na};return id};
-  const grp=(name,ids,key)=>GROUPS.push({name,ids,key:key||name});
+  const add=(g,id,label,fn,na,u)=>{CATS[id]={id,label,fn,g,na,u:u||'e'};return id};
+  const grp=(name,ids,key,u)=>GROUPS.push({name,ids,key:key||name,u:u||'e'});
   grp('分類',STRUCT.map(([k,l])=>add('分類','s-'+k,l,e=>e.s.includes(k))));
   grp('投資方向',THEMES.filter(([k])=>k!='market'&&k!='bondcls').map(([k,l])=>add('投資方向','t-'+k,l,e=>e.th.includes(k))));
   grp('各市場',MARKETS.map(([k,l])=>add('各市場','t-'+k,l,e=>e.th.includes(k))));
@@ -130,12 +130,31 @@ function buildCats(){
   const mgs=[...new Set(act.map(e=>e.mg).filter(Boolean))];
   grp('主動式經理人',mgs.map((n,i)=>add('主動式經理人','am'+i,n,e=>e.s.includes('active')&&e.mg==n)));
   grp('新上市',[add('新上市','new','新上市',e=>e.new)]);
+  if(!STK.length)return;
+  // individual stocks: official market and industry, plus ranges on the daily figures; a stock can sit in many groups
+  const ka=(g,id,label,fn)=>add('k:'+g,'k'+id,label,fn,null,'s');
+  const kg=(name,ids)=>grp(name,ids,'k:'+name,'s');
+  const krng=(g,key,edges,labels)=>rng(key,edges,labels).map(([l,fn],i)=>ka(g,key+i,l,fn));
+  kg('市場',[ka('市場','m0','上市',e=>e.m=='上市'),ka('市場','m1','上櫃',e=>e.m=='上櫃')]);
+  kg('產業別',(SMETA.ind||[]).map(([n],i)=>ka('產業別','in'+i,n,e=>e.ind==n)));
+  kg('配息頻率',['月配','季配','半年配','年配','近一年未配息'].filter(l=>STK.some(e=>e.fq==l)).map((l,i)=>ka('配息頻率','fq'+i,l,e=>e.fq==l)));
+  kg('現金殖利率（近12個月）',krng('殖利率','y',[0.0001,3,5,7],['沒有配息','3%以下','3%到5%','5%到7%','7%以上']));
+  kg('本益比',[...krng('本益比','pe',[10,15,20,30],['10倍以下','10到15倍','15到20倍','20到30倍','30倍以上']),ka('本益比','pe9','虧損或沒有資料',e=>e.pe==null)]);
+  kg('股價淨值比',krng('股價淨值比','pb',[1,2,4],['1倍以下','1到2倍','2到4倍','4倍以上']));
+  kg('市值',krng('市值','mc',[50,200,1000,10000],['50億以下','50到200億','200到1000億','1000億到1兆','1兆以上']));
+  for(const [k,n] of [['r1m','近1月漲跌'],['r3m','近3月漲跌'],['r1y','近1年漲跌']])kg(n,krng(n,k,[-20,-10,0,10,20],['跌超過20%','跌10%到20%','跌0到10%','漲0到10%','漲10%到20%','漲超過20%']));
+  kg('風險（近1年年化波動度）',krng('風險','sg',[20,35,50],['低（20%以下）','中（20%到35%）','中高（35%到50%）','高（50%以上）']));
+  kg('成交量（20日均量）',krng('成交量','v20',[100,1000,10000],['100張以下','100到1000張','1000到1萬張','1萬張以上']));
+  kg('法人近5日買賣超',[ka('外資','f5b','外資買超',e=>e.f5>0),ka('外資','f5s','外資賣超',e=>e.f5<0),ka('投信','t5b','投信買超',e=>e.t5>0),ka('投信','t5s','投信賣超',e=>e.t5<0)]);
+  kg('上市櫃年數',krng('年數','ag',[1,3,5,10],['未滿1年','1到3年','3到5年','5到10年','10年以上']));
+  grp('新上市個股',[ka('新上市','new','新上市',e=>e.new)],'k:新上市','s');
 }
-const count=id=>ETF.filter(CATS[id].fn).length;
+const uni=u=>u=='s'?STK:ETF;
+const count=id=>uni(CATS[id].u).filter(CATS[id].fn).length;
 function stackList(){
   const byG={};for(const id of STACK){const c=CATS[id];if(c)(byG[c.g]=byG[c.g]||[]).push(c.fn)}
-  const fs=Object.values(byG);
-  return ETF.filter(e=>fs.every(g=>g.some(fn=>fn(e))));
+  const fs=Object.values(byG),us=new Set([...STACK].filter(id=>CATS[id]).map(id=>CATS[id].u));
+  return (us.size==1?uni([...us][0]):us.size?ALL:ETF).filter(e=>fs.every(g=>g.some(fn=>fn(e))));
 }
 
 /* ---------- storage: watchlist ---------- */
@@ -215,7 +234,7 @@ function calcOut(e,dv,amount){
 const chgPct=e=>e.ch!=null&&e.p?e.ch/(e.p-e.ch)*100:null;
 function card(e){
   const cp=chgPct(e);
-  return `<button class="etf" data-etf="${esc(e.c)}"><span class="c">${esc(e.c)} · ${esc(e.m)}${e.new?' <span class="new">新上市</span>':''}</span><span class="n">${esc(e.n)}</span><span class="p ${sign(cp)}">${f2(e.p)} <small>${pctS(cp)}</small></span><span class="s">殖利率 ${e.y==null?'—':f2(e.y)+'%'} · ${esc(e.fq||'')}</span></button>`;
+  return `<button class="etf" data-etf="${esc(e.c)}"><span class="c">${esc(e.c)} · ${esc(e.k=='s'?e.ind:e.m)}${e.new?' <span class="new">新上市</span>':''}</span><span class="n">${esc(e.n)}</span><span class="p ${sign(cp)}">${f2(e.p)} <small>${pctS(cp)}</small></span><span class="s">殖利率 ${e.y==null?'—':f2(e.y)+'%'} · ${esc(e.fq||'')}</span></button>`;
 }
 function tile(id){
   const c=CATS[id];if(!c)return '';
@@ -228,7 +247,7 @@ function stackBar(){
   const names=[...STACK].filter(id=>CATS[id]).map(id=>CATS[id].label).join(' + ');
   return `<div class="bar"><div class="t">已選 ${esc(names)}<br><b>${stackList().length} 檔</b></div><button id="clr">清除</button><button id="see" class="primary" style="background:var(--acc);color:#fff">查看</button></div>`;
 }
-const sorted=list=>[...list].sort((a,b)=>(b.aum||0)-(a.aum||0));
+const sorted=list=>[...list].sort((a,b)=>(b.aum??b.mc??0)-(a.aum??a.mc??0));
 
 async function watchCalc(w){
   const dvs={};await Promise.all(w.map(async e=>{dvs[e.c]=(await shard(e.c)).dv||[]}));
@@ -241,7 +260,7 @@ async function watchCalc(w){
   };
   const render=()=>{
     const {rows,months,year,amt}=draw();
-    box.innerHTML=`<div class="scroll"><table><thead><tr><th>ETF</th><th>投資金額</th><th>平均每月</th><th>一年</th></tr></thead><tbody>${rows.map(({e,a,r})=>`<tr><td><button class="lnk" data-etf="${esc(e.c)}" style="min-height:36px;padding:0 8px">${esc(e.c)} ${esc(e.n)}</button></td><td><input class="amt" data-wamt="${esc(e.c)}" inputmode="numeric" placeholder="輸入金額" value="${a?esc(f0(a)):''}" aria-label="${esc(e.n)} 投資金額" style="width:8.5em"></td><td class="wm">${r?f0(r.month):'—'}</td><td class="wy">${r?f0(r.year):'—'}</td></tr>`).join('')}</tbody></table></div>
+    box.innerHTML=`<div class="scroll"><table><thead><tr><th>標的</th><th>投資金額</th><th>平均每月</th><th>一年</th></tr></thead><tbody>${rows.map(({e,a,r})=>`<tr><td><button class="lnk" data-etf="${esc(e.c)}" style="min-height:36px;padding:0 8px">${esc(e.c)} ${esc(e.n)}</button></td><td><input class="amt" data-wamt="${esc(e.c)}" inputmode="numeric" placeholder="輸入金額" value="${a?esc(f0(a)):''}" aria-label="${esc(e.n)} 投資金額" style="width:8.5em"></td><td class="wm">${r?f0(r.month):'—'}</td><td class="wy">${r?f0(r.year):'—'}</td></tr>`).join('')}</tbody></table></div>
     <div id="wsum">${sumHtml(months,year,amt)}</div>`;
     for(const inp of box.querySelectorAll('input[data-wamt]')){
       inp.oninput=()=>{AMT[inp.dataset.wamt]=parseAmt(inp.value);const {rows,months,year,amt}=draw();rows.forEach(({r},i)=>{const tr=box.querySelectorAll('tbody tr')[i];tr.querySelector('.wm').textContent=r?f0(r.month):'—';tr.querySelector('.wy').textContent=r?f0(r.year):'—'});$('#wsum').innerHTML=sumHtml(months,year,amt)};
@@ -258,42 +277,62 @@ function sumHtml(months,year,amt){
 }
 
 /* ---------- pages ---------- */
-let homeQ='',lastList='';
+let homeQ='',lastList='',HOMEU=lsGet('etf-homeu','e');
+const srch=q=>ALL.filter(e=>(e.c+e.n+(e.f||'')+(e.ix||'')+(e.is||'')+(e.ind||'')).toLowerCase().includes(q)).sort((a,b)=>(b.c.toLowerCase()==q)-(a.c.toLowerCase()==q)).slice(0,60);
+const qHtml=q=>q?`<div class="grid">${srch(q).map(card).join('')||'<p class="empty">找不到符合的 ETF 或個股</p>'}</div>`:'';
 function home(){
   lastList='';
-  const w=ETF.filter(e=>WATCH.has(e.c));
-  const nw=ETF.filter(e=>e.new);
+  const w=ALL.filter(e=>WATCH.has(e.c));
+  const nw=uni(HOMEU).filter(e=>e.new);
   const q=homeQ.trim().toLowerCase();
-  const res=q?ETF.filter(e=>(e.c+e.n+e.f+e.ix+e.is).toLowerCase().includes(q)).slice(0,60):[];
-  app.innerHTML=`<header class="hero"><div class="wrap"><h1>台股 ETF 介紹</h1><p>${ETF.length} 檔上市櫃 ETF · 收盤資料 ${esc(META.day||'')} · 更新於 ${esc(META.updated||'')}</p></div></header>
+  const gs=GROUPS.filter(g=>g.u==HOMEU&&g.key!='新上市'&&g.key!='k:新上市');
+  app.innerHTML=`<header class="hero"><div class="wrap"><h1>台股 ETF 介紹</h1><p>${ETF.length} 檔 ETF${STK.length?` · ${STK.length} 檔上市櫃個股`:''} · 收盤資料 ${esc(META.day||'')} · 更新於 ${esc(META.updated||'')}</p></div></header>
   <div class="wrap">
-    <input type="search" id="q" placeholder="搜尋代號、名稱、指數或發行公司" value="${esc(homeQ)}" autocomplete="off">
-    <div id="qres">${q?`<div class="grid">${res.map(card).join('')||'<p class="empty">找不到符合的 ETF</p>'}</div>`:''}</div>
-    <h2>自選</h2>${w.length?`<div class="row">${w.map(card).join('')}</div>`:'<p class="empty">還沒有自選。打開任一檔 ETF，按「加入自選」。</p>'}
+    <input type="search" id="q" placeholder="搜尋代號、名稱、產業、指數或發行公司" value="${esc(homeQ)}" autocomplete="off">
+    <div id="qres">${qHtml(q)}</div>
+    <h2>自選</h2>${w.length?`<div class="row">${w.map(card).join('')}</div>`:'<p class="empty">還沒有自選。打開任一檔 ETF 或個股，按「加入自選」。</p>'}
     ${w.length?`<h2>自選領息試算</h2><p class="empty">在每檔填上投資金額，算出整個自選每個月大約領多少。</p><div id="wcalc"><p class="empty">讀取配息紀錄中…</p></div>`:''}
-    <h2>試算與建議</h2><div class="amtrow"><button class="primary" data-go="plan" style="text-align:left;padding:10px 16px"><b>定期定額與月月收息組合</b><br><small>每月投入多少、每月領多少，自動配出每個月都有息的組合</small></button><button class="primary" data-go="buy" style="text-align:left;padding:10px 16px"><b>一次投入怎麼買</b><br><small>填現在的預算，看全部數據後建議買哪幾檔、各買幾股</small></button><button class="primary" data-go="sig" style="text-align:left;padding:10px 16px"><b>潛力觀察名單</b><br><small>法人連買、爆量、創新高等訊號，附過去回測準不準</small></button></div>
-    ${nw.length?`<h2>新上市</h2><div class="row">${sorted(nw).map(card).join('')}</div>`:''}
-    <p class="empty" style="margin-top:22px">點方格看該類全部 ETF；按「+」可把不同條件疊加，例如「高股息 + 月配 + 殖利率6%以上」。</p>
-    ${GROUPS.filter(g=>g.key!='新上市').map(g=>`<h2>${esc(g.name)}</h2><div class="tiles">${g.ids.map(tile).join('')}</div>`).join('')}
-    <p class="foot">資料來源：臺灣證券交易所、證券櫃檯買賣中心、臺灣集中保管結算所公開資料，每個交易日自動更新。分類依 ETF 名稱與追蹤指數判定，一檔可同時屬於多個類別。本頁僅供參考，不構成投資建議。</p>
+    <h2>試算與建議</h2><div class="amtrow"><button class="primary" data-go="plan" style="text-align:left;padding:10px 16px"><b>定期定額與月月收息組合</b><br><small>每月投入多少、每月領多少，自動配出每個月都有息的組合</small></button><button class="primary" data-go="buy" style="text-align:left;padding:10px 16px"><b>一次投入怎麼買</b><br><small>填現在的預算，從 ETF、個股或兩者一起挑，建議買哪幾檔、各買幾股</small></button><button class="primary" data-go="sig" style="text-align:left;padding:10px 16px"><b>潛力觀察名單</b><br><small>ETF 和個股的法人連買、爆量、創新高等訊號，附過去回測準不準</small></button></div>
+    <div class="seg" style="margin-top:26px"><button data-homeu="e" aria-pressed="${HOMEU=='e'}">ETF 分類</button><button data-homeu="s" aria-pressed="${HOMEU=='s'}">個股分類</button></div>
+    ${HOMEU=='s'&&!STK.length?`<p class="empty">${SFAIL?'個股資料暫時讀不到，請稍後重新整理。':'讀取個股資料中…'}</p>`:''}
+    ${nw.length?`<h2>新上市${HOMEU=='s'?'個股':''}</h2><div class="row">${sorted(nw).map(card).join('')}</div>`:''}
+    ${gs.length?`<p class="empty" style="margin-top:22px">點方格看該類全部${HOMEU=='s'?'個股':' ETF'}；按「+」可把不同條件疊加，例如${HOMEU=='s'?'「半導體 + 外資買超 + 本益比15到20倍」':'「高股息 + 月配 + 殖利率6%以上」'}。</p>`:''}
+    ${gs.map(g=>`<h2>${esc(g.name)}</h2><div class="tiles">${g.ids.map(tile).join('')}</div>`).join('')}
+    <p class="foot">資料來源：臺灣證券交易所、證券櫃檯買賣中心、臺灣集中保管結算所公開資料，每個交易日自動更新。ETF 分類依名稱與追蹤指數判定，個股產業依交易所與櫃買中心公告的產業別，一檔可同時屬於多個類別。本頁僅供參考，不構成投資建議。</p>
   </div>${stackBar()}`;
   if(w.length)watchCalc(w);
-  const qi=$('#q');qi.oninput=()=>{homeQ=qi.value;const qq=homeQ.trim().toLowerCase();const r=qq?ETF.filter(e=>(e.c+e.n+e.f+e.ix+e.is).toLowerCase().includes(qq)).slice(0,60):[];$('#qres').innerHTML=qq?`<div class="grid">${r.map(card).join('')||'<p class="empty">找不到符合的 ETF</p>'}</div>`:''};
+  const qi=$('#q');qi.oninput=()=>{homeQ=qi.value;$('#qres').innerHTML=qHtml(homeQ.trim().toLowerCase())};
 }
 function listPage(title,list,note){
-  app.innerHTML=`<div class="top"><button id="home">← 回首頁</button><h1>${esc(title)}</h1></div><div class="wrap">${note?`<p class="note" style="margin-top:14px">${esc(note)}</p>`:''}<div class="grid">${sorted(list).map(card).join('')||'<p class="empty">目前沒有符合的 ETF</p>'}</div></div>`;
+  app.innerHTML=`<div class="top"><button id="home">← 回首頁</button><h1>${esc(title)}</h1></div><div class="wrap">${note?`<p class="note" style="margin-top:14px">${esc(note)}</p>`:''}<div class="grid">${sorted(list).map(card).join('')||'<p class="empty">目前沒有符合的標的</p>'}</div></div>`;
 }
 function catPage(id){
-  const c=CATS[id];if(!c)return home();
+  const c=CATS[id];
+  if(!c&&id[0]=='k'&&SFAIL){app.innerHTML='<div class="top"><button id="home">← 回首頁</button><h1>個股分類</h1></div><div class="wrap"><p class="empty" style="padding-top:30px">個股資料暫時讀不到，請稍後重新整理。</p></div>';return}
+  if(!c&&id[0]=='k'&&!STK.length&&STKP){app.innerHTML='<div class="wrap"><p class="empty" style="padding-top:30px">讀取個股資料中…</p></div>';STKP.then(()=>{if(location.hash=='#cat-'+id)route()});return}
+  if(!c)return home();
   lastList='#cat-'+id;
-  listPage(`${c.label}（${c.na?0:count(id)} 檔）`,c.na?[]:ETF.filter(c.fn),c.na?`${c.label}：${c.na}，所以這一類暫時沒有資料。`:'');
+  listPage(`${c.label}（${c.na?0:count(id)} 檔）`,c.na?[]:uni(c.u).filter(c.fn),c.na?`${c.label}：${c.na}，所以這一類暫時沒有資料。`:'');
 }
 function pickPage(){
   lastList='#pick';
   const l=stackList();
   listPage(`${[...STACK].filter(id=>CATS[id]).map(id=>CATS[id].label).join(' + ')||'全部'}（${l.length} 檔）`,l);
 }
-async function shard(c){
+async function shard(c){return BY[c]&&BY[c].k=='s'?sshard(c):eshard(c)}
+async function sraw(c){
+  let h=0;for(const ch of c)h+=ch.codePointAt(0);const k=String(h%(SMETA.shards||64)).padStart(2,'0');
+  if(!SSH[k])SSH[k]=fetch('data/s/'+k+'.json').then(r=>r.json()).catch(()=>({}));
+  const s=await SSH[k];return {D:s.D||[],I:s.I||[],x:(s.x||{})[c]||null};
+}
+// stock shards are columns on shared date axes (張); turn them into the same rows the ETF pages use (股)
+async function sshard(c){
+  const {D,I,x}=await sraw(c);if(!x)return {};
+  const px=[];D.forEach((d,i)=>{if(x.c[i]!=null)px.push([d,x.c[i],(x.v[i]||0)*1000])});
+  const ins=[];I.forEach((d,i)=>{const f=x.f[i],t=x.t[i],l=x.l[i],a=x.a[i];if(f!=null||t!=null||l!=null||a!=null)ins.push([d,(f||0)*1000,(t||0)*1000,(l||0)*1000,(a||0)*1000])});
+  return {px,in:ins,dv:(x.dv||[]).filter(r=>r[1]>0).map(r=>[r[0],r[1]]),dva:x.dv||[],an:x.an||[],td:x.td||[],fn:x.fn,ls:x.ls};
+}
+async function eshard(c){
   let h=0;for(const ch of c)h+=ch.codePointAt(0);const k=String(h%(META.shards||16)).padStart(2,'0');
   if(!SH[k])SH[k]=fetch('data/d/'+k+'.json').then(r=>r.json()).catch(()=>({}));
   return (await SH[k])[c]||{};
@@ -318,8 +357,10 @@ function drawCharts(){
 }
 const ro=new ResizeObserver(()=>drawCharts());
 async function detail(c){
+  if(!BY[c]&&STKP&&!STK.length){app.innerHTML='<div class="wrap"><p class="empty" style="padding-top:30px">讀取中…</p></div>';await STKP;if(location.hash!=='#etf-'+c)return}
   const e=BY[c];
-  if(!e){app.innerHTML=`<div class="top"><button id="back">← 返回</button><h1>${esc(c)}</h1></div><div class="wrap"><p class="note" style="margin-top:14px">這檔 ETF 已不在上市櫃清單中（可能已下市）。</p>${WATCH.has(c)?`<button data-watch="${esc(c)}">從自選移除</button>`:''}</div>`;return}
+  if(e&&e.k=='s')return sdetail(c,e);
+  if(!e){app.innerHTML=`<div class="top"><button id="back">← 返回</button><h1>${esc(c)}</h1></div><div class="wrap"><p class="note" style="margin-top:14px">這檔已不在上市櫃清單中（可能已下市）。</p>${WATCH.has(c)?`<button data-watch="${esc(c)}">從自選移除</button>`:''}</div>`;return}
   const cp=chgPct(e);
   const cats=Object.values(CATS).filter(x=>!x.na&&x.g!=='發行公司'&&x.g!=='主動式發行公司'&&x.g!=='主動式經理人'&&['分類','投資方向','各市場','債券類'].includes(x.g)&&x.fn(e));
   app.innerHTML=`<div class="top"><button id="back">← 返回</button><h1>${esc(e.c)} ${esc(e.n)}</h1></div>
@@ -390,6 +431,73 @@ async function detail(c){
   detail.setAmt=v=>{ai.value=f0(v);upd();saveAmt(c,v)};
 }
 
+/* ---------- stock detail ---------- */
+function insHtml(d){
+  const ins=(d.in||[]).slice().reverse(),sumN=(n,i)=>(d.in||[]).slice(-n).reduce((a,r)=>a+(r[i]||0),0)/1000;
+  return `<h2>三大法人買賣超（張）</h2>
+    <div class="kv"><div><span>外資 近5日</span><b class="${sign(sumN(5,1))}">${f0(sumN(5,1))}</b></div><div><span>投信 近5日</span><b class="${sign(sumN(5,2))}">${f0(sumN(5,2))}</b></div><div><span>自營商 近5日</span><b class="${sign(sumN(5,3))}">${f0(sumN(5,3))}</b></div><div><span>合計 近20日</span><b class="${sign(sumN(20,4))}">${f0(sumN(20,4))}</b></div></div>
+    <div class="scroll"><table><thead><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr></thead><tbody>${ins.slice(0,20).map(r=>`<tr><td>${esc(r[0])}</td>${[1,2,3,4].map(i=>`<td class="${sign(r[i])}">${f0(r[i]/1000)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="5">尚無資料</td></tr>'}</tbody></table></div>`;
+}
+function tdHtml(d){
+  const td=(d.td||[]).slice().reverse();
+  return `<h2>大股東動向（集保每週）</h2>
+    <p class="empty">大戶指持有 400 張以上、千張大戶指 1000 張以上；占比是占集保總數的比例。</p>
+    <div class="scroll"><table><thead><tr><th>週</th><th>總人數</th><th>400張以上 人數</th><th>占比</th><th>千張大戶</th><th>占比</th></tr></thead><tbody>${td.slice(0,12).map((r,i)=>{const p=td[i+1];const dd=(a,b)=>p?`<small class="${sign(a-b)}"> ${a-b>0?'+':''}${f2(a-b,a%1||b%1?2:0)}</small>`:'';return `<tr><td>${esc(r[0])}</td><td>${f0(r[1])}</td><td>${f0(r[2])}</td><td>${f2(r[3])}%${p?dd(r[3],p[3]):''}</td><td>${f0(r[4])}</td><td>${f2(r[5])}%${p?dd(r[5],p[5]):''}</td></tr>`}).join('')||'<tr><td colspan="6">尚無資料</td></tr>'}</tbody></table></div>
+    ${td.length<2?'<p class="empty">集保資料每週更新一次，從本工具開始記錄後每週累積，之後就能看出大戶增減。</p>':''}`;
+}
+const mcS=v=>v==null?'—':v>=10000?f2(v/10000,2)+' 兆':f0(v)+' 億';
+async function sdetail(c,e){
+  const cp=chgPct(e);
+  app.innerHTML=`<div class="top"><button id="back">← 返回</button><h1>${esc(e.c)} ${esc(e.n)}</h1></div>
+  <div class="wrap">
+    <div class="big"><span class="num ${sign(cp)}">${f2(e.p)}</span><span class="${sign(cp)}">${e.ch==null?'':(e.ch>0?'+':'')+f2(e.ch)} (${pctS(cp)})</span>${e.new?'<span class="new">新上市</span>':''}<button data-watch="${esc(e.c)}" style="margin-left:auto">${WATCH.has(e.c)?'★ 已自選':'☆ 加入自選'}</button></div>
+    <p id="sfn" style="margin:0;color:var(--mute);font-size:14px"></p>
+    <div class="tags"><span>個股</span><span>${esc(e.m)}</span><span>${esc(e.ind)}</span></div>
+    <div class="kv">
+      <div><span>市值</span><b>${mcS(e.mc)}</b></div>
+      <div><span>本益比</span><b>${e.pe==null?'—':f2(e.pe)}</b></div>
+      <div><span>股價淨值比</span><b>${e.pb==null?'—':f2(e.pb)}</b></div>
+      <div><span>近12月現金殖利率</span><b>${e.y==null?'—':f2(e.y)+'%'}${e.yx?'*':''}</b></div>
+      <div><span>配息頻率</span><b>${esc(e.fq||'—')}</b></div>
+      <div><span>近1月</span><b class="${sign(e.r1m)}">${pctS(e.r1m)}</b></div>
+      <div><span>近3月</span><b class="${sign(e.r3m)}">${pctS(e.r3m)}</b></div>
+      <div><span>近1年股價</span><b class="${sign(e.r1y)}">${pctS(e.r1y)}</b></div>
+      <div><span>近1年總報酬（含息）</span><b class="${sign(e.tr)}">${pctS(e.tr)}</b></div>
+      <div><span>年化波動度</span><b>${e.sg==null?'—':f2(e.sg,1)+'%'}</b></div>
+      <div><span>20日均量</span><b>${e.v20==null?'—':f0(e.v20)+' 張'}</b></div>
+      <div><span>上市櫃年數</span><b>${e.ag==null?'—':f2(e.ag,1)+' 年'}</b></div>
+    </div>
+    ${e.yx?'<p class="empty">* 近一年有一次同時配股和配息，官方資料沒有把其中的現金拆出來，這次沒算進殖利率，實際殖利率可能比較高。</p>':''}
+    <div id="more"><p class="empty" style="margin-top:20px">讀取歷史資料中…</p></div>
+  </div>`;
+  const d=await sshard(c);if(location.hash!=='#etf-'+c)return;
+  if(d.fn)$('#sfn').textContent=d.fn+(d.ls?` · ${e.m=='上市'?'上市':'上櫃'}日 ${d.ls}`:'');
+  const mode=detail.mode||'1y',cut=mode=='3m'?91:mode=='6m'?182:3650;
+  const since=new Date(Date.now()-cut*864e5),sinceISO=`${since.getFullYear()}-${String(since.getMonth()+1).padStart(2,'0')}-${String(since.getDate()).padStart(2,'0')}`;
+  const all=d.px||[],px=all.filter(r=>r[0]>=sinceISO),dva=(d.dva||[]).slice().reverse();
+  $('#more').innerHTML=`
+    <h2>每天股價</h2>
+    <div class="seg">${[['3m','3個月'],['6m','6個月'],['1y','1年']].map(([k,l])=>`<button data-mode="${k}" aria-pressed="${mode==k}">${l}</button>`).join('')}</div>
+    ${lineChart([{pts:px.map(r=>[r[0],r[1]]),c:'var(--ink)'}],{label:'股價走勢'})}
+    <div class="scroll"><table><thead><tr><th>日期</th><th>收盤</th><th>漲跌</th><th>成交量（張）</th></tr></thead><tbody>${all.slice(-10).map((r,i,a)=>{const k=all.length-a.length+i,p=k>0?all[k-1][1]:null,ch=p?(r[1]/p-1)*100:null;return `<tr><td>${esc(r[0])}</td><td>${f2(r[1])}</td><td class="${sign(ch)}">${pctS(ch)}</td><td>${f0(r[2]/1000)}</td></tr>`}).reverse().join('')||'<tr><td colspan="4">尚無資料</td></tr>'}</tbody></table></div>
+    ${insHtml(d)}
+    ${tdHtml(d)}
+    <h2>配息紀錄</h2>
+    <div class="scroll"><table><thead><tr><th>年度</th><th>全年現金股利（元）</th><th>整年殖利率</th></tr></thead><tbody>${(d.an||[]).slice().reverse().map(r=>`<tr><td>${esc(r[0])}</td><td>${f2(r[1],3)}</td><td>${r[2]==null?'—':f2(r[2])+'%'}</td></tr>`).join('')||'<tr><td colspan="3">尚無配息紀錄</td></tr>'}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>除權息日</th><th>現金股利（元）</th><th>除權息參考差價</th></tr></thead><tbody>${dva.slice(0,24).map(r=>`<tr><td>${esc(r[0])}</td><td>${r[1]==null?'含配股，未拆開':f2(r[1],3)}</td><td>${f2(r[2],3)}${r[1]!=null&&r[2]>r[1]+0.0005?' <small>含配股</small>':''}</td></tr>`).join('')||'<tr><td colspan="3">尚無配息紀錄</td></tr>'}</tbody></table></div>
+    <p class="empty">除權息參考差價是除權息前收盤價減除權息參考價，有配股時會比現金股利大。整年殖利率＝當年現金股利合計 ÷ 當年最後一個交易日收盤價（今年用最新收盤價）。</p>
+    <h2>配息試算</h2>
+    <div class="amtrow"><label for="amt">投資金額（元）</label><input class="amt" id="amt" inputmode="numeric" value="${esc(f0(AMT[c]||100000))}"><span class="seg">${[50000,100000,300000,1000000].map(v=>`<button data-amtset="${v}">${v>=10000?v/10000+' 萬':v}</button>`).join('')}</span></div>
+    <div id="calc">${calcOut(e,d.dv,AMT[c]||100000)}</div>
+    <p><button data-plan="${esc(c)}">改用定期定額試算這檔 →</button></p>`;
+  for(const s of document.querySelectorAll('svg.chart'))ro.observe(s);
+  drawCharts();
+  const ai=$('#amt');
+  const upd=()=>{const v=parseAmt(ai.value);$('#calc').innerHTML=calcOut(e,d.dv,v);return v};
+  ai.oninput=upd;ai.onchange=()=>{const v=upd();ai.value=v?f0(v):'';saveAmt(c,v)};
+  detail.setAmt=v=>{ai.value=f0(v);upd();saveAmt(c,v)};
+}
+
 /* ---------- 定期定額 & 月月收息 ---------- */
 let PLAN=lsGet('etf-plan',{rows:[{c:'',amt:10000}],n:24,re:false});
 let COMBO=lsGet('etf-combo',{amt:30000,t:'equity',s:'aum',a:'even',pick:{}});
@@ -398,7 +506,7 @@ const etfLabel=e=>e?e.c+' '+e.n:'';
 function findEtf(v){
   v=String(v||'').trim();if(!v)return null;
   const t=v.split(/\s+/)[0].toUpperCase();if(BY[t])return BY[t];
-  const l=v.toLowerCase();return ETF.find(e=>e.n.toLowerCase()===l)||ETF.find(e=>(e.c+' '+e.n).toLowerCase().includes(l))||null;
+  const l=v.toLowerCase();return ALL.find(e=>e.n.toLowerCase()===l)||ALL.find(e=>(e.c+' '+e.n).toLowerCase().includes(l))||null;
 }
 function perMonth(e){const m=Array(12).fill(0);for(const r of e.dl||[])m[+r[0].slice(5,7)-1]+=r[1];return m}
 const payMonths=e=>[...new Set((e.dl||[]).map(r=>+r[0].slice(5,7)))].sort((a,b)=>a-b);
@@ -491,9 +599,9 @@ function comboOut(){
 function planPage(){
   lastList='#plan';
   app.innerHTML=`<div class="top"><button id="home">← 回首頁</button><h1>領息試算</h1></div><div class="wrap">
-  <datalist id="etfl">${sorted(ETF).map(e=>`<option value="${esc(etfLabel(e))}"></option>`).join('')}</datalist>
+  <datalist id="etfl">${sorted(ETF).concat(sorted(STK)).map(e=>`<option value="${esc(etfLabel(e))}"></option>`).join('')}</datalist>
   <h2 id="ptop">定期定額：每月投入，每月領多少</h2>
-  <p class="empty">選 ETF 和每月投入金額。股數逐月累積，當月有除息才領得到；沒配息的月份記 0，不列入平均。</p>
+  <p class="empty">選 ETF 或個股和每月投入金額。股數逐月累積，當月有除息才領得到；沒配息的月份記 0，不列入平均。</p>
   <div id="prows">${planRowsHtml()}</div>
   <div class="amtrow" style="margin-top:6px"><button data-padd>＋ 加一檔</button>${WATCH.size?'<button data-pwatch>從自選帶入</button>':''}</div>
   <h3>試算多久</h3><div class="seg">${[12,24,36,60].map(n=>`<button data-pn="${n}" aria-pressed="${PLAN.n==n}">${n/12} 年</button>`).join('')}</div>
@@ -567,7 +675,7 @@ function susY(e){
   return Math.max(0,Math.min(e.y||0,s));
 }
 // past 12 months total return in %: price change plus dividends received on a share bought a year ago
-const totR=e=>e.r1y==null?null:e.r1y+(e.y||0)*(1+e.r1y/100);
+const totR=e=>e.tr!=null?e.tr:e.r1y==null?null:e.r1y+(e.y||0)*(1+e.r1y/100); // stocks carry it already (配股 and 配息 added back)
 // maximize c·x subject to A x <= b, x >= 0, with b >= 0 (dense simplex, first-improving entering column)
 function simplexMax(c,A,b){
   const m=A.length,n=c.length,W=n+m;
@@ -604,9 +712,24 @@ function ensureRisk(){
       for(let i=1;i<px.length;i++){const k=ix[px[i][0]];if(k==null)continue;const p0=px[i-1][1],p1=px[i][1];if(!(p0>0&&p1>0))continue;const r=(p1+(dv[px[i][0]]||0))/p0-1;if(Math.abs(r)<0.3)a[k]=r}
       R[c]=a;
     }
-    RISK={R,C:{},all};return RISK;
+    RISK={R,C:{},all,D,ix};return RISK;
   })();
   return RISKP;
+}
+// stocks: daily returns (配股 and 配息 added back) of the planner's candidates, merged into the same risk model
+let RISKS=null;
+function ensureRiskS(){
+  if(!RISKS)RISKS=ensureRisk().then(async R=>{
+    const j=await fetch('data/s/ret.json').then(r=>r.json()).catch(()=>({D:[],R:{}}));
+    const map=(j.D||[]).map(d=>R.ix[d]);
+    for(const c in j.R||{}){const a=new Float64Array(R.D.length).fill(NaN);j.R[c].forEach((v,i)=>{const k=map[i];if(k!=null&&v!=null)a[k]=v/1e4});R.R[c]=a}
+    R.sl=1;return R});
+  return RISKS;
+}
+let SSIGP=null;
+function ensureSSig(){
+  if(!SSIGP)SSIGP=fetch('data/s/sig.json').then(r=>r.json()).then(j=>{j.wl=new Set((j.list||[]).filter(x=>x[2]>0).map(x=>x[0]));return SSIG=j}).catch(()=>SSIG={stats:{},good:[],list:[],wl:new Set(),err:1});
+  return SSIGP;
 }
 // annualized covariance of two ETFs' daily returns over the days both traded (null if under 60 such days)
 function covOf(a,b){
@@ -639,7 +762,7 @@ const SIGS=[
 ];
 const SIGN=Object.fromEntries(SIGS.map(s=>[s[0],s[1]]));
 const SIG_H=[21,63],SIG_RECENT=5;
-let SIG=null,SIGO=lsGet('etf-sig',{good:true});
+let SIG=null,SIGO=lsGet('etf-sig',{good:true});if(!SIGO.u)SIGO.u='e';
 const sigUni=e=>!e.s.includes('levinv')&&!e.s.includes('futures');
 function sigCalc(){
   if(SIG)return SIG;
@@ -692,11 +815,32 @@ function sigCalc(){
   return SIG={stats,good,list,wl:new Set(list.filter(x=>x.g>0).map(x=>x.e.c)),inDays,tdWeeks};
 }
 const md=d=>+d.slice(5,7)+'/'+ +d.slice(8,10);
+const sfx=v=>v==null?'—':(v>0?'+':'')+f2(v,1)+'%';
+const scell=(s)=>s.n>=5?`<td class="${sign(s.ex)}">${sfx(s.ex)}<br><small style="color:var(--mute)">${f0(s.n)} 次</small></td><td>${f2(s.hit,0)}%</td>`:`<td>—<br><small style="color:var(--mute)">${s.n?f0(s.n)+' 次，太少':'沒有樣本'}</small></td><td>—</td>`;
+const sigSeg=()=>`<div class="seg" style="margin-top:6px"><button data-sgu="e" aria-pressed="${SIGO.u=='e'}">ETF</button><button data-sgu="s" aria-pressed="${SIGO.u=='s'}">個股</button></div>`;
+function ssigOut(){
+  const S=SSIG;if(!S||S.err||!S.stats)return sigSeg()+'<p class="note">個股訊號資料還沒準備好，明天每日更新後會出現。</p>';
+  const good=new Set(S.good||[]),ks=SIGS.filter(x=>x[0]!='dc');
+  const L0=(S.list||[]).map(x=>({e:BY[x[0]],hits:x[1].map(h=>({k:h[0],d:h[1]})),g:x[2]})).filter(x=>x.e);
+  const L=SIGO.good?L0.filter(x=>x.g>0):L0;
+  return `${sigSeg()}<h3>每種訊號過去準不準（個股）</h3>
+  <div class="scroll"><table><thead><tr><th>訊號</th><th>1 個月後<br>比平均</th><th>贏過<br>平均</th><th>3 個月後<br>比平均</th><th>贏過<br>平均</th></tr></thead><tbody>
+  ${ks.map(([k,l])=>{const a=(S.stats[k]||[])[0]||{n:0},b=(S.stats[k]||[])[1]||{n:0};return `<tr><td>${good.has(k)?'★ ':''}${l}</td>${scell(a)}${scell(b)}</tr>`}).join('')}
+  </tbody></table></div>
+  <p class="empty">「比平均」是訊號出現後，這檔股票的報酬（加回配股配息）減去同一段期間全部上市櫃個股（${f0(S.uni||0)} 檔）的平均報酬；「贏過平均」是勝過平均的次數比例。★ 的條件和 ETF 一樣：1 個月後平均贏、贏的次數過半、樣本至少 30 次。個股沒有淨值，所以沒有「轉為折價」。法人資料目前有 ${S.inDays||0} 個交易日、集保大戶資料 ${S.tdWeeks||0} 週，大戶加碼要等資料累積幾週才會出現。同一天很多檔一起亮燈很常見，結果可能只是那段時間大盤漲跌造成的。</p>
+  ${ks.map(([k,l,d])=>`<p class="empty" style="margin:2px 0"><b>${l}</b>：${d}</p>`).join('')}
+  <h3>最近 ${SIG_RECENT} 個交易日亮燈的個股（${L.length} 檔）</h3>
+  <div class="seg"><button data-sgood aria-pressed="${!!SIGO.good}">${SIGO.good?'✓ ':''}只看有 ★ 訊號的</button></div>
+  ${L.length?L.slice(0,SIGO.all?L.length:40).map(x=>`<button data-etf="${esc(x.e.c)}" style="display:block;width:100%;text-align:left;margin:6px 0;padding:8px 12px;min-height:44px"><b>${esc(x.e.c)}</b> ${esc(x.e.n)} <small>${esc(x.e.ind||'')}</small><br><small>${x.hits.map(h=>`${good.has(h.k)?'★':''}${esc(SIGN[h.k])} ${md(h.d)}`).join('、')}</small></button>`).join(''):'<p class="empty">最近沒有符合條件的個股。</p>'}
+  ${L.length>40&&!SIGO.all?`<button data-sall>顯示全部 ${L.length} 檔</button>`:''}
+  <p class="empty">這份名單是「值得研究」的起點，不是買進名單。訊號是用過去資料找出的異常，不是預測，也不是投資建議。</p>`;
+}
 function sigOut(){
-  const S=sigCalc(),fx=v=>v==null?'—':(v>0?'+':'')+f2(v,1)+'%';
+  if(SIGO.u=='s')return ssigOut();
+  const S=sigCalc(),fx=sfx;
   const cell=(s)=>s.n>=5?`<td class="${sign(s.ex)}">${fx(s.ex)}<br><small style="color:var(--mute)">${f0(s.n)} 次</small></td><td>${f2(s.hit,0)}%</td>`:`<td>—<br><small style="color:var(--mute)">${s.n?f0(s.n)+' 次，太少':'沒有樣本'}</small></td><td>—</td>`;
   const L=SIGO.good?S.list.filter(x=>x.g>0):S.list;
-  return `<h3>每種訊號過去準不準</h3>
+  return `${sigSeg()}<h3>每種訊號過去準不準</h3>
   <div class="scroll"><table><thead><tr><th>訊號</th><th>1 個月後<br>比平均</th><th>贏過<br>平均</th><th>3 個月後<br>比平均</th><th>贏過<br>平均</th></tr></thead><tbody>
   ${SIGS.map(([k,l])=>{const a=S.stats[k][0],b=S.stats[k][1];return `<tr><td>${S.good.has(k)?'★ ':''}${l}</td>${cell(a)}${cell(b)}</tr>`}).join('')}
   </tbody></table></div>
@@ -711,13 +855,22 @@ function sigOut(){
 function sigPage(){
   lastList='#sig';
   app.innerHTML=`<div class="top"><button id="home">← 回首頁</button><h1>潛力觀察名單</h1></div><div class="wrap">
-  <p class="empty" style="margin-top:14px">用交易所、櫃買和集保的公開數據找異常：法人連買、爆量、站上均線、創新高、轉為折價、大戶加碼。有一筆錢想投入時，可以從這裡挑出值得細看的 ETF。</p>
-  <div id="sout">${RISK?sigOut():'<p class="empty">正在讀取全部 ETF 過去一年的每日資料，回測各種訊號…</p>'}</div></div>`;
-  if(!RISK)ensureRisk().then(()=>{if(location.hash=='#sig')$('#sout').innerHTML=sigOut()});
+  <p class="empty" style="margin-top:14px">用交易所、櫃買和集保的公開數據找異常：法人連買、爆量、站上均線、創新高、轉為折價、大戶加碼。有一筆錢想投入時，可以從這裡挑出值得細看的 ETF 或個股。</p>
+  <div id="sout"></div></div>`;
+  sigFill();
+}
+function sigFill(){
+  const o=$('#sout');if(!o)return;
+  if(SIGO.u=='s'){if(SSIG&&STK.length){o.innerHTML=sigOut();return}
+    o.innerHTML=sigSeg()+'<p class="empty">正在讀取個股訊號…</p>';Promise.all([ensureSSig(),STKP]).then(()=>{if(location.hash=='#sig'&&SIGO.u=='s')$('#sout').innerHTML=sigOut()});return}
+  if(RISK){o.innerHTML=sigOut();return}
+  o.innerHTML=sigSeg()+'<p class="empty">正在讀取全部 ETF 過去一年的每日資料，回測各種訊號…</p>';
+  ensureRisk().then(()=>{if(location.hash=='#sig'&&SIGO.u=='e')$('#sout').innerHTML=sigOut()});
 }
 function sigClick(t){
-  if('sgood' in t.dataset){SIGO.good=!SIGO.good;lsSet('etf-sig',{good:SIGO.good});$('#sout').innerHTML=sigOut();return true}
-  if('sall' in t.dataset){SIGO.all=true;$('#sout').innerHTML=sigOut();return true}
+  if(t.dataset.sgu){SIGO.u=t.dataset.sgu;SIGO.all=false;lsSet('etf-sig',{good:SIGO.good,u:SIGO.u});sigFill();return true}
+  if('sgood' in t.dataset){SIGO.good=!SIGO.good;lsSet('etf-sig',{good:SIGO.good,u:SIGO.u});sigFill();return true}
+  if('sall' in t.dataset){SIGO.all=true;sigFill();return true}
   return false;
 }
 let UNL=lsGet('etf-unl',{});UNL={min:3000,cap:40,goal:'tr',...UNL};
@@ -726,9 +879,18 @@ const unlMin=()=>UNL.min==='auto'?Math.min(3000,Math.max(500,Math.round(COMBO.am
 const GOALS=[['tr','總報酬最高'],['inc','每月領息最多'],['even','每月領息最穩'],['risk','風險調整後最好']];
 const EVEN_RHO=0.5; // every month must get at least half of an average month
 // o: {goal, type, monthly, extra(e) -> reason string to exclude or ''}
+const STK_CAP=0.10,GRP_CAP=0.25; // a stock mix: at most 10% in one stock, 25% in one industry
 function mixCands(o){
-  const tr=o.goal=='tr'||o.goal=='risk',skip={};let dup=0;
-  const C=ETF.filter(e=>{
+  const tr=o.goal=='tr'||o.goal=='risk',skip={},u=o.u||'e';let dup=0;
+  const src=u=='e'?ETF:u=='s'?STK.filter(e=>e.bu):ETF.concat(STK.filter(e=>e.bu));
+  const C=src.filter(e=>{
+    if(e.k=='s'){
+      if(!(e.p>0))return false;
+      if(o.monthly||o.goal=='inc'||o.goal=='even'){if(!(e.dl||[]).length||!(susY(e)>0))return false}
+      if(tr&&(totR(e)==null||(o.goal=='risk'&&!(e.sg>0))))return false;
+      const why=o.extra?o.extra(e):'';if(why){skip[why]=(skip[why]||0)+1;return false}
+      return true;
+    }
     if(e.s.includes('levinv')||e.s.includes('futures')||(e.ag||0)<1||(e.aum||0)<20||!(e.p>0))return false;
     if(o.type!='any'&&!e.s.includes(o.type))return false;
     if(o.monthly||o.goal=='inc'||o.goal=='even'){if(!(e.dl||[]).length||!(susY(e)>0))return false}
@@ -752,7 +914,9 @@ function lpRows(pool,cap,goal,monthly){
   if(ev)for(let mi=0;mi<12;mi++){A.push([1,...pool.map(o=>-o.v[mi])]);b.push(0)}
   else if(monthly)for(let mi=0;mi<12;mi++){A.push(pool.map(o=>EVEN_RHO/12*o.Y-o.v[mi]));b.push(0)}
   A.push([...(ev?[0]:[]),...pool.map(()=>1)]);b.push(1);
-  if(cap<1)pool.forEach((o,i)=>{const r=new Array(k+off).fill(0);r[i+off]=1;A.push(r);b.push(cap)});
+  pool.forEach((o,i)=>{const c=Math.min(cap,o.cap||1);if(c<1){const r=new Array(k+off).fill(0);r[i+off]=1;A.push(r);b.push(c)}});
+  const G={};pool.forEach((o,i)=>{if(o.grp)(G[o.grp]||(G[o.grp]=[])).push(i)});
+  for(const g in G){const ix=G[g];if(ix.length*Math.min(cap,STK_CAP)<=GRP_CAP+1e-9)continue;const r=new Array(k+off).fill(0);ix.forEach(i=>r[i+off]=1);A.push(r);b.push(GRP_CAP)}
   return {A,b,off};
 }
 // even: maximize the lowest month first, then total income; otherwise the goal score
@@ -792,6 +956,10 @@ function solveRisk(o,all,minF,cap,monthly){
   const pick=new Set([...pool].sort((p,q)=>q.s-p.s).slice(0,35));
   [...pool].sort((p,q)=>q.s/sd(q)-p.s/sd(p)).slice(0,15).forEach(x=>pick.add(x));
   if(monthly)for(let mi=0;mi<12;mi++)[...pool].sort((p,q)=>q.v[mi]-p.v[mi]).slice(0,3).forEach(x=>pick.add(x));
+  // stocks: a few from each industry too, so the 25%-per-industry limit always leaves room
+  const byG={};for(const x of pool)if(x.grp)(byG[x.grp]||(byG[x.grp]=[])).push(x);
+  const gs=Object.values(byG).map(a=>a.sort((p,q)=>q.s/sd(q)-p.s/sd(p))).sort((a,b)=>b[0].s/sd(b[0])-a[0].s/sd(a[0]));
+  gs.slice(0,12).forEach(a=>a.slice(0,2).forEach(x=>pick.add(x)));
   pool=[...pick].filter(x=>o.goal=='even'||x.s>0);if(!pool.length)return null;
   // income goals: also spread the income itself, so one fund cutting its payout can't hit too hard
   const inc=o.goal=='inc'||o.goal=='even',dI=inc?0.5*[...pool.map(x=>x.s)].sort((a,b)=>a-b)[Math.floor(pool.length/2)]:0;
@@ -818,7 +986,7 @@ function solveMix(o){
   const B=o.B;if(!(B>0))return null;
   const monthly=o.monthly||o.goal=='even';
   const minF=Math.min(1,(o.min||0)/B),cap=Math.max(o.cap/100,minF,0.01);
-  const all=mixCands(o).list.map(e=>{const f=e.y>0?susY(e)/e.y:0,v=perMonth(e).map(x=>x/e.p*f);return {e,v,Y:v.reduce((a,b)=>a+b,0),s:goalScore(e,o.goal)}}).filter(x=>o.goal=='even'||x.s>0);
+  const all=mixCands(o).list.map(e=>{const f=e.y>0?susY(e)/e.y:0,v=perMonth(e).map(x=>x/e.p*f),st=e.k=='s';return {e,v,Y:v.reduce((a,b)=>a+b,0),s:goalScore(e,o.goal),cap:st?STK_CAP:1,grp:st?e.ind:null}}).filter(x=>o.goal=='even'||x.s>0);
   if(RISK)return solveRisk(o,all,minF,cap,monthly);
   const lp=S=>lpMix(S,cap,o.goal,monthly);
   const repair=set=>{
@@ -888,13 +1056,15 @@ function unlOut(){
   <p class="empty">怎麼算：${why}。條件是每個月都要有息${UNL.goal=='even'?'':'，而且每個月至少領到平均月份的一半'}，每檔每月至少 ${f0(unlMin())} 元${UNL.min==='auto'?'（自動：每月金額的一成，介於 500 到 3,000 元）':''}、單檔最多占 ${UNL.cap==100?'不限':UNL.cap+'%'}；分不到下限的就拿掉重算，再試著換進其他檔，有更好就換，所以最後是 ${rows.length} 檔。「保守殖利率」是近 4 年每年殖利率的中位數（不到 3 年的取最低那年），而且不超過近一年殖利率，避免被某一年特別多的配息帶著走。${UNL.goal=='tr'||UNL.goal=='risk'?'總報酬只有一年的歷史可算，過去漲多的不代表之後還會漲。':''}追蹤同一個指數的只留規模最大的一檔${dup?`（這次排除 ${dup} 檔）`:''}。交易所沒有每天公開各檔持股，所以沒辦法比對不同指數之間的持股重疊，例如多檔半導體或高股息 ETF 可能持有很多相同的股票。這是用過去資料推估，不是投資建議。</p>`;
 }
 /* ---------- 一次投入：怎麼買 ---------- */
-let BUY=lsGet('etf-buy',{});BUY={amt:300000,t:'equity',goal:'tr',min:30000,cap:40,monthly:true,wl:false,...BUY};
+let BUY=lsGet('etf-buy',{});BUY={amt:300000,t:'equity',goal:'tr',min:30000,cap:40,monthly:true,wl:false,u:'e',...BUY};
 if(BUY.v!==2){BUY.min='auto';BUY.v=2}
-const buyMin=()=>BUY.min==='auto'?Math.min(30000,Math.max(1000,Math.round(BUY.amt/10/1000)*1000)):BUY.min;
+const buyMin=()=>BUY.min==='auto'?Math.min(30000,Math.max(1000,Math.round(BUY.amt/(BUY.u=='e'?10:20)/1000)*1000)):BUY.min;
+const buyMon=()=>BUY.monthly&&BUY.u!='s'; // single stocks mostly pay once a year, so the monthly rule is for ETFs and mixes
 let BUYSEQ=0,BUYT=0;
 const FEE=0.001425; // 牌告手續費，未計折扣
 const premOf=e=>e.pr??e.ep;
 function buyExtra(e){
+  if(e.k=='s')return BUY.wl&&SSIG&&!SSIG.wl.has(e.c)?'不在觀察名單（最近 5 天沒有 ★ 訊號）':'';
   if(BUY.wl&&SIG&&!SIG.wl.has(e.c))return '不在觀察名單（最近 5 天沒有 ★ 訊號）';
   const pm=premOf(e);
   if(pm!=null&&pm>1)return '溢價超過 1%';
@@ -902,7 +1072,7 @@ function buyExtra(e){
   return '';
 }
 function buyPlan(){
-  const B=BUY.amt,mn=buyMin();const o={B,min:mn,cap:BUY.cap,goal:BUY.goal,type:BUY.t,monthly:BUY.monthly,extra:buyExtra};
+  const B=BUY.amt,mn=buyMin();const o={B,min:mn,cap:BUY.cap,goal:BUY.goal,type:BUY.t,monthly:buyMon(),extra:buyExtra,u:BUY.u};
   const mix=solveMix(o);if(!mix)return null;
   // whole shares (odd lots allowed) at the latest close, keeping the posted fee inside the budget
   const L=mix.map(x=>{const sh=Math.floor(B*x.f/(x.e.p*(1+FEE)));return {e:x.e,f:x.f,sh}});
@@ -916,7 +1086,7 @@ function buyPlan(){
   const months=Array(12).fill(0),cmon=Array(12).fill(0);
   for(const x of rows){const pm=perMonth(x.e),k=x.e.y>0?susY(x.e)/x.e.y:0;pm.forEach((v,i)=>{months[i]+=v*x.sh;cmon[i]+=v*x.sh*k})}
   const w=f=>{let s=0,n=0;for(const x of rows){const v=f(x.e);if(v!=null){s+=v*x.cost;n+=x.cost}}return n?s/n:null};
-  return {rows,cost,fee,left:B-cost-fee,months,cmon,cons:cmon.reduce((a,b)=>a+b,0),tr:w(totR),sg:RISK?portSig(rows.map(x=>x.e),rows.map(x=>x.cost/cost)):w(e=>e.sg),overCap:rows.some(x=>x.cost/B>BUY.cap/100+0.02),cands:mixCands(o),mn};
+  return {rows,cost,fee,left:B-cost-fee,months,cmon,cons:cmon.reduce((a,b)=>a+b,0),tr:w(totR),sg:RISK?portSig(rows.map(x=>x.e),rows.map(x=>x.cost/cost)):w(e=>e.sg),overCap:rows.some(x=>x.cost/B>Math.min(BUY.cap/100,x.e.k=='s'?STK_CAP:1)+0.02),cands:mixCands(o),mn};
 }
 // why this many funds: the mix against putting everything in the single best candidate for the goal
 function buyVsOne(P){
@@ -946,8 +1116,9 @@ function buyWhy(x,P,ins){
   if(pmn.length)out.push(`保守殖利率 ${f2(sy)}%，${pmn.length>=11?'每個月配息':pmn.join('、')+' 月配息'}${e.y>sy+1?`（近一年 ${f2(e.y)}% 偏高，可能是特別多的一年）`:''}`);
   else out.push('近一年沒有配息，主要靠價格上漲');
   if(e.sg!=null){const med=[...L.map(z=>z.sg).filter(z=>z!=null)].sort((a,b)=>a-b);const m=med[Math.floor(med.length/2)];out.push(`一年股價波動度 ${f2(e.sg,1)}%，${e.sg<m*0.8?'比多數候選穩':e.sg>m*1.2?'比多數候選大，漲跌會比較劇烈':'和多數候選差不多'}`)}
-  out.push(`規模 ${f0(e.aum)} 億，近 20 日平均每天成交 ${f0(e.v20)} 張`);
-  const pm=premOf(e);if(pm!=null)out.push(Math.abs(pm)<=0.3?`市價和淨值幾乎一樣（${pctS(pm)}）`:pm>0?`目前溢價 ${f2(pm)}%，買貴了一點`:`目前折價 ${f2(-pm)}%，比淨值便宜`);
+  if(e.k=='s')out.push(`${e.ind}，市值 ${mcS(e.mc)}${e.pe!=null?`，本益比 ${f2(e.pe,1)}`:''}，近 20 日平均每天成交 ${f0(e.v20)} 張`);
+  else out.push(`規模 ${f0(e.aum)} 億，近 20 日平均每天成交 ${f0(e.v20)} 張`);
+  const pm=e.k=='s'?null:premOf(e);if(pm!=null)out.push(Math.abs(pm)<=0.3?`市價和淨值幾乎一樣（${pctS(pm)}）`:pm>0?`目前溢價 ${f2(pm)}%，買貴了一點`:`目前折價 ${f2(-pm)}%，比淨值便宜`);
   if(ins&&ins.length){const s=(n,i)=>ins.slice(-n).reduce((a,r)=>a+(r[i]||0),0)/1000;const f=s(20,1),t=s(20,2);
     if(Math.abs(f)>=1||Math.abs(t)>=1)out.push(`近 20 日外資${f>=0?'買超':'賣超'} ${f0(Math.abs(f))} 張、投信${t>=0?'買超':'賣超'} ${f0(Math.abs(t))} 張`)}
   return out;
@@ -955,8 +1126,10 @@ function buyWhy(x,P,ins){
 async function buyOut(){
   const box=$('#bout');if(!box)return;const my=++BUYSEQ;
   if(!(BUY.amt>0)){box.innerHTML='<p class="empty">填預算就會算出來。</p>';return}
-  if(!RISK){box.innerHTML='<p class="empty">正在讀取全部 ETF 過去一年的每日價格，算各檔之間漲跌的相關性…</p>';await ensureRisk();if(my!==BUYSEQ||location.hash!=='#buy')return}
-  if(BUY.wl)sigCalc();
+  if(!RISK||(BUY.u!='e'&&(!RISK.sl||!STK.length))){box.innerHTML=`<p class="empty">正在讀取${BUY.u=='s'?'候選個股':BUY.u=='b'?'全部 ETF 和候選個股':'全部 ETF'}過去一年的每日價格，算彼此漲跌的相關性…</p>`;
+    await ensureRisk();if(BUY.u!='e'){await STKP;await ensureRiskS()}if(my!==BUYSEQ||location.hash!=='#buy')return}
+  if(BUY.wl&&BUY.u!='s')sigCalc();
+  if(BUY.wl&&BUY.u!='e'){await ensureSSig();if(my!==BUYSEQ||location.hash!=='#buy')return}
   const P=buyPlan();
   if(!P){box.innerHTML=`<p class="note">照目前的條件挑不出組合，可以把每檔下限調低、單檔上限調高，或類型改成「不限」${BUY.wl?'。觀察名單的檔數不多，關掉「每個月都要有息」或「只從觀察名單挑」比較容易配出來':''}。</p>`;return}
   if(!P.rows.length){box.innerHTML='<p class="note">預算不夠買任何一檔的一股，金額再多一點就能算。</p>';return}
@@ -971,22 +1144,23 @@ async function buyOut(){
   <ul style="margin:0 0 6px;padding-left:20px;font-size:14px">${buyWhy(x,P,ins[x.e.c]).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`).join('')}
   <h3>每個月大約領多少（保守估計，依除息月份）</h3>${monthBars(P.cmon)}
   <p class="empty">照過去一年實際配息算，一年約 ${f0(yr)} 元；長條圖用保守殖利率算，比較不會被某一年特別多的配息灌高。</p>
-  ${BUY.wl?`<p class="note">只從觀察名單挑：只用回測贏過平均的 ★ 訊號（${[...SIG.good].map(k=>SIGN[k]).join('、')||'目前沒有'}），最近 5 個交易日亮燈的 ${SIG.wl.size} 檔裡選。訊號是過去資料找出的異常，不代表會漲。</p>`:''}
+  ${BUY.wl?`<p class="note">只從觀察名單挑：只用回測贏過平均的 ★ 訊號，${BUY.u!='s'?`ETF 用${[...SIG.good].map(k=>SIGN[k]).join('、')||'（目前沒有）'}，最近 5 個交易日亮燈的 ${SIG.wl.size} 檔`:''}${BUY.u=='b'?'；':''}${BUY.u!='e'?`個股用${(SSIG.good||[]).map(k=>SIGN[k]).join('、')||'（目前沒有）'}，最近 5 個交易日亮燈的 ${SSIG.wl.size} 檔`:''}。訊號是過去資料找出的異常，不代表會漲。</p>`:''}
   ${buyVsOne(P)}
   ${P.rows.length==1&&BUY.amt<2*P.mn?`<p class="note">只買一檔是因為「每檔至少買」設了 ${f0(P.mn)} 元，預算不到它的兩倍。把它調低或按「自動」，就會分散成多檔。</p>`:''}
   ${P.overCap?'<p class="note">因為每檔下限比較高、能選的檔數少，有一檔超過了單檔上限。</p>':''}
-  <p class="empty">怎麼挑的：先排除槓桿反向、期貨型、成立不到 1 年、規模不到 20 億元的 ETF${sk.length?`，再排除${sk.map(([k,v])=>`${k}的 ${v} 檔`).join('、')}`:''}；追蹤同一個指數的只留規模最大的一檔${P.cands.dup?`（排除 ${P.cands.dup} 檔）`:''}。接著在剩下的 ${P.cands.list.length} 檔裡，以「${esc(gl)}」為目標分配金額，同時把風險算進去：用每檔過去一年每天的漲跌（加回配息）算出彼此的相關性，${BUY.goal=='risk'?'找每單位波動報酬最高的配置':'報酬好但會一起大跌的組合要扣分'}${BUY.goal=='tr'||BUY.goal=='risk'?'；過去一年的報酬往平均拉近一半再算，因為一年的成績不一定會重演':''}${BUY.monthly||BUY.goal=='even'?'，並要求每個月都有息、每個月至少領到平均月份的一半':''}，每檔至少 ${f0(P.mn)} 元${BUY.min==='auto'?'（自動：預算的一成，介於 1,000 到 3 萬元）':''}、單檔最多 ${BUY.cap==100?'不限':BUY.cap+'%'}。股數用 ${esc(META.day)} 收盤價算，可買零股；手續費用牌告 0.1425% 估，沒算券商折扣。總報酬只有一年資料，過去漲多不代表之後會漲；領息用過去配息推估。交易所沒有公開每天持股，看不出不同 ETF 之間持股重複多少。這是用過去資料算出的參考，不是投資建議。</p>`;
+  <p class="empty">怎麼挑的：${BUY.u!='s'?'先排除槓桿反向、期貨型、成立不到 1 年、規模不到 20 億元的 ETF':''}${BUY.u=='b'?'；':''}${BUY.u!='e'?'個股只用上市櫃滿 1 年、市值 30 億元以上、近 20 日平均每天成交 300 張以上的股票，不含管理股票和存託憑證；每檔個股最多占 10%、同一個產業合計最多 25%，避免押在少數幾家公司':''}${sk.length?`，再排除${sk.map(([k,v])=>`${k}的 ${v} 檔`).join('、')}`:''}；追蹤同一個指數的只留規模最大的一檔${P.cands.dup?`（排除 ${P.cands.dup} 檔）`:''}。接著在剩下的 ${P.cands.list.length} 檔裡，以「${esc(gl)}」為目標分配金額，同時把風險算進去：用每檔過去一年每天的漲跌（加回配息）算出彼此的相關性，${BUY.goal=='risk'?'找每單位波動報酬最高的配置':'報酬好但會一起大跌的組合要扣分'}${BUY.goal=='tr'||BUY.goal=='risk'?'；過去一年的報酬往平均拉近一半再算，因為一年的成績不一定會重演':''}${buyMon()||BUY.goal=='even'?'，並要求每個月都有息、每個月至少領到平均月份的一半':''}，每檔至少 ${f0(P.mn)} 元${BUY.min==='auto'?'（自動：預算的一成，介於 1,000 到 3 萬元）':''}、單檔最多 ${BUY.cap==100?'不限':BUY.cap+'%'}。股數用 ${esc(META.day)} 收盤價算，可買零股；手續費用牌告 0.1425% 估，沒算券商折扣。總報酬只有一年資料，過去漲多不代表之後會漲；領息用過去配息推估。交易所沒有公開每天持股，看不出不同 ETF 之間持股重複多少。這是用過去資料算出的參考，不是投資建議。</p>`;
 }
 function buyPage(){
   lastList='#buy';
   app.innerHTML=`<div class="top"><button id="home">← 回首頁</button><h1>一次投入怎麼買</h1></div><div class="wrap">
-  <p class="empty" style="margin-top:14px">填現在的預算，我會看全部 ETF 的總報酬、配息、波動、規模、成交量、折溢價和法人買賣，算出要買哪幾檔、各買幾股。</p>
+  <p class="empty" style="margin-top:14px">填現在的預算，我會看全部 ETF 和上市櫃個股的總報酬、配息、波動、規模、成交量和法人買賣，算出要買哪幾檔、各買幾股。</p>
   <div class="amtrow"><label for="bamt">預算</label><input class="amt" id="bamt" inputmode="numeric" value="${BUY.amt?esc(f0(BUY.amt)):''}"><span class="seg">${[100000,300000,1000000,3000000].map(v=>`<button data-bamt="${v}">${v/10000} 萬</button>`).join('')}</span></div>
+  <h3>從哪裡挑</h3><div class="seg">${[['e','只買 ETF'],['s','只買個股'],['b','ETF 和個股都考慮']].map(([k,l])=>`<button data-bu="${k}" aria-pressed="${BUY.u==k}">${l}</button>`).join('')}</div>
   <h3>以什麼為目標</h3><div class="seg" style="flex-wrap:wrap">${GOALS.map(([k,l])=>`<button data-bgoal="${k}" aria-pressed="${BUY.goal==k}">${l}</button>`).join('')}</div>
-  <h3>類型</h3><div class="seg">${[['equity','股票型'],['bond','債券型'],['any','不限']].map(([k,l])=>`<button data-bt="${k}" aria-pressed="${BUY.t==k}">${l}</button>`).join('')}</div>
+  ${BUY.u=='s'?'':`<h3>ETF 類型</h3>`}<div class="seg"${BUY.u=='s'?' style="display:none"':''}>${[['equity','股票型'],['bond','債券型'],['any','不限']].map(([k,l])=>`<button data-bt="${k}" aria-pressed="${BUY.t==k}">${l}</button>`).join('')}</div>
   <h3>每檔至少買</h3><div class="seg" style="flex-wrap:wrap"><button data-bmin="auto" aria-pressed="${BUY.min==='auto'}">自動</button>${[10000,30000,50000,100000].map(v=>`<button data-bmin="${v}" aria-pressed="${BUY.min===v}">${v/10000} 萬</button>`).join('')}</div>
   <h3>單檔最多占</h3><div class="seg" style="flex-wrap:wrap">${[30,40,50,100].map(v=>`<button data-bcap="${v}" aria-pressed="${BUY.cap==v}">${v==100?'不限':v+'%'}</button>`).join('')}</div>
-  <div class="seg"><button data-bmon aria-pressed="${!!BUY.monthly}">${BUY.monthly?'✓ ':''}每個月都要有息</button><button data-bwl aria-pressed="${!!BUY.wl}">${BUY.wl?'✓ ':''}只從觀察名單挑</button></div>
+  <div class="seg">${BUY.u=='s'?'':`<button data-bmon aria-pressed="${!!BUY.monthly}">${BUY.monthly?'✓ ':''}每個月都要有息</button>`}<button data-bwl aria-pressed="${!!BUY.wl}">${BUY.wl?'✓ ':''}只從觀察名單挑</button></div>
   <div id="bout"><p class="empty">計算中…</p></div>
   </div>`;
   const bi=$('#bamt');
@@ -999,6 +1173,7 @@ function buyClick(t){
   const re=()=>{lsSet('etf-buy',BUY);buyPage()};
   if(d.bamt){BUY.amt=+d.bamt;re();return true}
   if(d.bgoal){BUY.goal=d.bgoal;re();return true}
+  if(d.bu){BUY.u=d.bu;re();return true}
   if(d.bt){BUY.t=d.bt;re();return true}
   if(d.bmin){BUY.min=d.bmin==='auto'?'auto':+d.bmin;re();return true}
   if(d.bcap){BUY.cap=+d.bcap;re();return true}
@@ -1024,6 +1199,7 @@ app.addEventListener('click',ev=>{
   const t=ev.target.closest('button');if(!t)return;
   if(t.dataset.etf){location.hash='etf-'+t.dataset.etf;return}
   if(t.dataset.cat){location.hash='cat-'+t.dataset.cat;return}
+  if(t.dataset.homeu){HOMEU=t.dataset.homeu;lsSet('etf-homeu',HOMEU);home();return}
   if(t.dataset.add){const id=t.dataset.add;STACK.has(id)?STACK.delete(id):STACK.add(id);lsSet('etf-stack',[...STACK]);const y=scrollY;home();scrollTo(0,y);return}
   if(t.dataset.watch){toggleWatch(t.dataset.watch);t.textContent=WATCH.has(t.dataset.watch)?'★ 已自選':'☆ 加入自選';return}
   if(t.dataset.amtset){detail.setAmt&&detail.setAmt(+t.dataset.amtset);return}
@@ -1042,9 +1218,19 @@ window.addEventListener('hashchange',route);
 
 fetch('data/meta.json').then(r=>r.json()).then(m=>{META=m;return fetch('data/etfs.json')}).then(r=>r.json()).then(list=>{
   ETF=list;BY=Object.fromEntries(list.map(e=>[e.c,e]));
+  ALL=ETF.slice();
   buildCats();
-  for(const id of [...STACK])if(!CATS[id])STACK.delete(id);
+  for(const id of [...STACK])if(!CATS[id]&&id[0]!='k')STACK.delete(id);
   const h=location.hash.slice(1);if(h.startsWith('cat-')||h=='pick'||h=='plan'||h=='buy'||h=='sig')lastList='#'+h;
+  STKP=fetch('data/stocks.json').then(r=>r.json()).then(j=>{
+    SMETA=j.meta||{};
+    STK=(j.rows||[]).map(e=>Object.assign(e,{k:'s',s:['stock',e.m=='上櫃'?'otc':'listed'],th:[]}));
+    for(const e of STK)if(!BY[e.c])BY[e.c]=e;
+    ALL=ETF.concat(STK);buildCats();
+    for(const id of [...STACK])if(!CATS[id])STACK.delete(id);
+    const a=document.activeElement,typing=a&&a.tagName=='INPUT';
+    const hh=location.hash.slice(1);if(!typing&&(hh==''||hh=='pick'||hh.startsWith('cat-k'))){const y=scrollY;route();scrollTo(0,y)}
+  }).catch(()=>{SFAIL=1;for(const id of [...STACK])if(!CATS[id])STACK.delete(id);const hh=location.hash.slice(1);if(hh==''||hh.startsWith('cat-k'))route()});
   route();initDB();
 }).catch(()=>{app.innerHTML='<div class="wrap"><p style="padding-top:40px">資料讀取失敗，請稍後重新整理。</p></div>'});
 }
