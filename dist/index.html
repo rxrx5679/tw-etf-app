@@ -829,6 +829,7 @@ function ssigOut(){
   </tbody></table></div>
   <p class="empty">「比平均」是訊號出現後，這檔股票的報酬（加回配股配息）減去同一段期間全部上市櫃個股（${f0(S.uni||0)} 檔）的平均報酬；「贏過平均」是勝過平均的次數比例。★ 的條件和 ETF 一樣：1 個月後平均贏、贏的次數過半、樣本至少 30 次。個股沒有淨值，所以沒有「轉為折價」。法人資料目前有 ${S.inDays||0} 個交易日、集保大戶資料 ${S.tdWeeks||0} 週，大戶加碼要等資料累積幾週才會出現。同一天很多檔一起亮燈很常見，結果可能只是那段時間大盤漲跌造成的。</p>
   ${ks.map(([k,l,d])=>`<p class="empty" style="margin:2px 0"><b>${l}</b>：${d}</p>`).join('')}
+  ${good.size?'':`<p class="note">目前個股沒有任何訊號拿到 ★：有幾種訊號平均是贏的，但贏的次數都不到一半，代表靠少數大漲的股票拉高平均，多數時候其實輸給平均。想看全部亮燈的個股，可以關掉「只看有 ★ 訊號的」。</p>`}
   <h3>最近 ${SIG_RECENT} 個交易日亮燈的個股（${L.length} 檔）</h3>
   <div class="seg"><button data-sgood aria-pressed="${!!SIGO.good}">${SIGO.good?'✓ ':''}只看有 ★ 訊號的</button></div>
   ${L.length?L.slice(0,SIGO.all?L.length:40).map(x=>`<button data-etf="${esc(x.e.c)}" style="display:block;width:100%;text-align:left;margin:6px 0;padding:8px 12px;min-height:44px"><b>${esc(x.e.c)}</b> ${esc(x.e.n)} <small>${esc(x.e.ind||'')}</small><br><small>${x.hits.map(h=>`${good.has(h.k)?'★':''}${esc(SIGN[h.k])} ${md(h.d)}`).join('、')}</small></button>`).join(''):'<p class="empty">最近沒有符合條件的個股。</p>'}
@@ -916,7 +917,7 @@ function lpRows(pool,cap,goal,monthly){
   A.push([...(ev?[0]:[]),...pool.map(()=>1)]);b.push(1);
   pool.forEach((o,i)=>{const c=Math.min(cap,o.cap||1);if(c<1){const r=new Array(k+off).fill(0);r[i+off]=1;A.push(r);b.push(c)}});
   const G={};pool.forEach((o,i)=>{if(o.grp)(G[o.grp]||(G[o.grp]=[])).push(i)});
-  for(const g in G){const ix=G[g];if(ix.length*Math.min(cap,STK_CAP)<=GRP_CAP+1e-9)continue;const r=new Array(k+off).fill(0);ix.forEach(i=>r[i+off]=1);A.push(r);b.push(GRP_CAP)}
+  for(const g in G){const ix=G[g];if(ix.reduce((t,i)=>t+Math.min(cap,pool[i].cap||1),0)<=GRP_CAP+1e-9)continue;const r=new Array(k+off).fill(0);ix.forEach(i=>r[i+off]=1);A.push(r);b.push(GRP_CAP)}
   return {A,b,off};
 }
 // even: maximize the lowest month first, then total income; otherwise the goal score
@@ -947,7 +948,8 @@ function qpMix(pool,cap,goal,monthly,lam,S){
 const RISK_LAM={tr:3,inc:1,even:1}; // risk aversion per goal; 'risk' picks the one with the best return per unit of volatility
 // with the risk model loaded: diversify by return vs volatility instead of putting everything in the top fund
 function solveRisk(o,all,minF,cap,monthly){
-  const tr=o.goal=='tr'||o.goal=='risk';
+  const tr=o.goal=='tr'||o.goal=='risk',nF=o.n||0;
+  if(nF){cap=Math.max(cap,1/nF);all=all.map(x=>({...x,cap:Math.max(x.cap||1,1/nF),grp:nF>=5?x.grp:null}))}
   let pool=all;
   if(tr){const m=[...all.map(x=>x.e)].map(totR).sort((a,b)=>a-b)[Math.floor(all.length/2)]/100;
     // one past year says little about the next, so pull each fund's return halfway to the median
@@ -968,16 +970,68 @@ function solveRisk(o,all,minF,cap,monthly){
   if(o.goal=='risk'){let bs=-Infinity;const Sg=covMat(pool.map(x=>x.e));
     for(const L of [1,2,4,8,16]){const r=qpMix(pool,cap,o.goal,monthly,L,Sg);if(!r)continue;let mu=0;r.x.forEach((v,i)=>mu+=v*pool[i].s);const sh=mu/Math.sqrt(Math.max(1e-9,quad(Sg,r.x)));if(sh>bs){bs=sh;lam=L}}
     if(!(bs>-Infinity))return null;}
-  const dropped=new Set();
-  for(let g=0;g<60;g++){
+  if(nF)return solveN(o,pool,minF,cap,monthly,lam,dI,nF);
+  // drop holdings below the minimum: all of the dust at once (fast), otherwise the smallest one;
+  // if dropping dust in bulk leaves nothing feasible (it can remove the only payers of some month), undo it and go one at a time
+  const feas=T=>{const r=lpMix(T,cap,o.goal,monthly);return r&&r.x.reduce((a,v)=>a+v,0)>=0.5};
+  const dropped=new Set();let bulk=true,last=null;
+  for(let g=0;g<200;g++){
     const S=pool.filter(x=>!dropped.has(x));if(!S.length)return null;
-    const r=fit(S,lam);if(!r)return null;
+    let r=fit(S,lam);
+    if((!r||r.x.reduce((a,v)=>a+v,0)<0.5)&&last){last.forEach(x=>dropped.delete(x));last=null;bulk=false;continue} // bulk drop went too far: undo, go one at a time
+    if(!r)return null;
     const keep=S.map((x,i)=>[x,r.x[i]]).filter(p=>p[1]>1e-6),low=keep.filter(p=>p[1]<minF-1e-9);
-    if(!low.length){const sum=keep.reduce((a,p)=>a+p[1],0);if(sum<0.5)return null;const out=keep.map(p=>({e:p[0].e,f:p[1]/sum})).sort((p,q)=>q.f-p.f);out.lam=lam;return out}
-    // drop holdings below the minimum: all of the dust at once, otherwise the smallest one
-    const dust=low.filter(p=>p[1]<minF/3);(dust.length?dust:[low.sort((p,q)=>p[1]-q[1])[0]]).forEach(p=>dropped.add(p[0]));
+    const sum=keep.reduce((a,p)=>a+p[1],0);if(sum<0.5)return null;
+    if(!low.length){const out=keep.map(p=>({e:p[0].e,f:p[1]/sum})).sort((p,q)=>q.f-p.f);out.lam=lam;return out}
+    const dust=bulk?low.filter(p=>p[1]<minF/3).map(p=>p[0]):[];
+    if(dust.length){dust.forEach(x=>dropped.add(x));last=dust;continue}
+    last=null;
+    // one at a time: drop the smallest holding whose removal still leaves a feasible mix (e.g. some month still gets paid)
+    let ok=null;for(const p of low.sort((p,q)=>p[1]-q[1])){if(feas(S.filter(x=>x!==p[0]))){ok=p[0];break}}
+    if(ok){dropped.add(ok);continue}
+    // nothing can go without breaking the rules: lift the small holdings up to the minimum instead
+    const w=clampW(keep.map(p=>p[1]/sum),minF,keep.map(p=>Math.min(cap,p[0].cap||1)));
+    const out=keep.map((p,i)=>({e:p[0].e,f:w[i]})).sort((p,q)=>q.f-p.f);out.lam=lam;return out;
   }
   return null;
+}
+// exactly n holdings: choose the set greedily (drop the smallest / add the best), weights from the same risk-aware QP,
+// then lift any holding the QP left below the minimum up to it, so the set really has n funds
+function clampW(x,lo,hi){
+  let w=x.slice();
+  for(let it=0;it<50;it++){
+    let fixed=0,free=[],tot=0;
+    w=w.map((v,i)=>{if(v<lo){fixed+=lo;return lo}if(v>hi[i]){fixed+=hi[i];return hi[i]}free.push(i);tot+=v;return v});
+    const room=1-fixed;if(!free.length)break;
+    if(tot<=0){free.forEach(i=>w[i]=room/free.length)}else free.forEach(i=>w[i]=w[i]*room/tot);
+    if(w.every((v,i)=>v>=lo-1e-9&&v<=hi[i]+1e-9))break;
+  }
+  return w;
+}
+function solveN(o,pool,minF,cap,monthly,lam,dI,n){
+  if(pool.length<n)return null;
+  const lo=Math.min(minF,1/n),Mall=covMat(pool.map(x=>x.e));const ix=new Map(pool.map((x,i)=>[x,i]));
+  const value=(S,w)=>{let v=0;
+    if(o.goal=='even'){const m=Array(12).fill(0);let Y=0;S.forEach((x,i)=>{x.v.forEach((a,k)=>m[k]+=a*w[i]);Y+=x.Y*w[i]});v=12*Math.min(...m)+0.25*Y}
+    else S.forEach((x,i)=>v+=x.s*w[i]);
+    let q=0;S.forEach((x,i)=>S.forEach((y,j)=>q+=w[i]*w[j]*Mall[ix.get(x)][ix.get(y)]));
+    if(dI>0)S.forEach((x,i)=>q+=w[i]*w[i]*dI/lam);
+    const G={};S.forEach((x,i)=>{if(x.grp)G[x.grp]=(G[x.grp]||0)+w[i]});let over=0;for(const g in G)over+=Math.max(0,G[g]-GRP_CAP);
+    return v-lam/2*q-10*over};
+  const fit=S=>{const M=S.map(x=>S.map(y=>Mall[ix.get(x)][ix.get(y)]));if(dI>0)M.forEach((r,i)=>r[i]+=dI/lam);
+    const tot=r=>r?r.x.reduce((a,b)=>a+b,0):0;
+    let r=monthly?qpMix(S,cap,o.goal,true,lam,M):null;if(tot(r)<0.5)r=qpMix(S,cap,o.goal,false,lam,M); // too few funds to pay every month: drop that rule
+    const x0=tot(r)>=0.5?r.x:S.map(()=>1/S.length),sum=x0.reduce((a,b)=>a+b,0);
+    const w=clampW(x0.map(v=>v/sum),lo,S.map(x=>Math.min(cap,x.cap||1)));return {w,val:value(S,w)}};
+  // start from the unconstrained-count solution
+  const r0=fit(pool);let S=pool.map((x,i)=>[x,r0.w[i]]).sort((p,q)=>q[1]-p[1]).slice(0,Math.max(n,1)).map(p=>p[0]);
+  const order=[...pool].sort((p,q)=>q.s-p.s);
+  const outs=()=>order.filter(x=>!S.includes(x)).slice(0,25);
+  let best=fit(S);
+  for(let round=0;round<6;round++){let imp=null,iS=null;
+    for(let a=0;a<S.length;a++)for(const y of outs()){const T=S.slice();T[a]=y;const r=fit(T);if(r.val>(imp?imp.val:best.val)+1e-9){imp=r;iS=T}}
+    if(!imp)break;S=iS;best=imp}
+  const out=S.map((x,i)=>({e:x.e,f:best.w[i]})).sort((p,q)=>q.f-p.f);out.lam=lam;out.n=n;return out;
 }
 // LP, then enforce the per-fund minimum: drop the smallest holding and re-solve on what is left,
 // then try swapping in each other candidate and keep any swap that scores better.
@@ -985,6 +1039,7 @@ function solveRisk(o,all,minF,cap,monthly){
 function solveMix(o){
   const B=o.B;if(!(B>0))return null;
   const monthly=o.monthly||o.goal=='even';
+  if(o.n&&(o.min||0)*o.n>B)return null;
   const minF=Math.min(1,(o.min||0)/B),cap=Math.max(o.cap/100,minF,0.01);
   const all=mixCands(o).list.map(e=>{const f=e.y>0?susY(e)/e.y:0,v=perMonth(e).map(x=>x/e.p*f),st=e.k=='s';return {e,v,Y:v.reduce((a,b)=>a+b,0),s:goalScore(e,o.goal),cap:st?STK_CAP:1,grp:st?e.ind:null}}).filter(x=>o.goal=='even'||x.s>0);
   if(RISK)return solveRisk(o,all,minF,cap,monthly);
@@ -1056,7 +1111,7 @@ function unlOut(){
   <p class="empty">怎麼算：${why}。條件是每個月都要有息${UNL.goal=='even'?'':'，而且每個月至少領到平均月份的一半'}，每檔每月至少 ${f0(unlMin())} 元${UNL.min==='auto'?'（自動：每月金額的一成，介於 500 到 3,000 元）':''}、單檔最多占 ${UNL.cap==100?'不限':UNL.cap+'%'}；分不到下限的就拿掉重算，再試著換進其他檔，有更好就換，所以最後是 ${rows.length} 檔。「保守殖利率」是近 4 年每年殖利率的中位數（不到 3 年的取最低那年），而且不超過近一年殖利率，避免被某一年特別多的配息帶著走。${UNL.goal=='tr'||UNL.goal=='risk'?'總報酬只有一年的歷史可算，過去漲多的不代表之後還會漲。':''}追蹤同一個指數的只留規模最大的一檔${dup?`（這次排除 ${dup} 檔）`:''}。交易所沒有每天公開各檔持股，所以沒辦法比對不同指數之間的持股重疊，例如多檔半導體或高股息 ETF 可能持有很多相同的股票。這是用過去資料推估，不是投資建議。</p>`;
 }
 /* ---------- 一次投入：怎麼買 ---------- */
-let BUY=lsGet('etf-buy',{});BUY={amt:300000,t:'equity',goal:'tr',min:30000,cap:40,monthly:true,wl:false,u:'e',...BUY};
+let BUY=lsGet('etf-buy',{});BUY={amt:300000,t:'equity',goal:'tr',min:30000,cap:40,monthly:true,wl:false,u:'e',n:0,...BUY};
 if(BUY.v!==2){BUY.min='auto';BUY.v=2}
 const buyMin=()=>BUY.min==='auto'?Math.min(30000,Math.max(1000,Math.round(BUY.amt/(BUY.u=='e'?10:20)/1000)*1000)):BUY.min;
 const buyMon=()=>BUY.monthly&&BUY.u!='s'; // single stocks mostly pay once a year, so the monthly rule is for ETFs and mixes
@@ -1072,7 +1127,7 @@ function buyExtra(e){
   return '';
 }
 function buyPlan(){
-  const B=BUY.amt,mn=buyMin();const o={B,min:mn,cap:BUY.cap,goal:BUY.goal,type:BUY.t,monthly:buyMon(),extra:buyExtra,u:BUY.u};
+  const B=BUY.amt,mn=BUY.n&&BUY.min==='auto'?Math.min(buyMin(),Math.floor(B/BUY.n/1000)*1000):buyMin();const o={B,min:mn,cap:BUY.cap,goal:BUY.goal,type:BUY.t,monthly:buyMon(),extra:buyExtra,u:BUY.u,n:BUY.n};
   const mix=solveMix(o);if(!mix)return null;
   // whole shares (odd lots allowed) at the latest close, keeping the posted fee inside the budget
   const L=mix.map(x=>{const sh=Math.floor(B*x.f/(x.e.p*(1+FEE)));return {e:x.e,f:x.f,sh}});
@@ -1086,7 +1141,22 @@ function buyPlan(){
   const months=Array(12).fill(0),cmon=Array(12).fill(0);
   for(const x of rows){const pm=perMonth(x.e),k=x.e.y>0?susY(x.e)/x.e.y:0;pm.forEach((v,i)=>{months[i]+=v*x.sh;cmon[i]+=v*x.sh*k})}
   const w=f=>{let s=0,n=0;for(const x of rows){const v=f(x.e);if(v!=null){s+=v*x.cost;n+=x.cost}}return n?s/n:null};
-  return {rows,cost,fee,left:B-cost-fee,months,cmon,cons:cmon.reduce((a,b)=>a+b,0),tr:w(totR),sg:RISK?portSig(rows.map(x=>x.e),rows.map(x=>x.cost/cost)):w(e=>e.sg),overCap:rows.some(x=>x.cost/B>Math.min(BUY.cap/100,x.e.k=='s'?STK_CAP:1)+0.02),cands:mixCands(o),mn};
+  return {rows,cost,fee,left:B-cost-fee,months,cmon,cons:cmon.reduce((a,b)=>a+b,0),tr:w(totR),sg:RISK?portSig(rows.map(x=>x.e),rows.map(x=>x.cost/cost)):w(e=>e.sg),overCap:!BUY.n&&rows.some(x=>x.cost/B>Math.min(BUY.cap/100,x.e.k=='s'?STK_CAP:1)+0.02),cands:mixCands(o),mn};
+}
+// dividends of a holding list [[e, shares]]: per month as paid last year, and the conservative version
+function divStat(L){
+  const m=Array(12).fill(0),c=Array(12).fill(0);
+  for(const [e,sh] of L){const pm=perMonth(e),k=e.y>0?susY(e)/e.y:0;pm.forEach((v,i)=>{m[i]+=v*sh;c[i]+=v*sh*k})}
+  const y=m.reduce((a,b)=>a+b,0);return {avg:y/12,cons:c.reduce((a,b)=>a+b,0)/12,min:Math.min(...m),max:Math.max(...m),paid:m.filter(v=>v>0.5).length};
+}
+const allIn=e=>[[e,Math.floor(BUY.amt/(e.p*(1+FEE)))]];
+function divRows(a,b){
+  const y=v=>f0(v)+' 元';
+  return `<tr><td>每月平均領息<br><small>照過去一年配息</small></td><td>${y(a.avg)}</td><td>${y(b.avg)}</td></tr>
+  <tr><td>保守估計每月</td><td>${y(a.cons)}</td><td>${y(b.cons)}</td></tr>
+  <tr><td>領最少的月份</td><td>${y(a.min)}</td><td>${y(b.min)}</td></tr>
+  <tr><td>領最多的月份</td><td>${y(a.max)}</td><td>${y(b.max)}</td></tr>
+  <tr><td>有配息的月份</td><td>${a.paid} 個月</td><td>${b.paid} 個月</td></tr>`;
 }
 // why this many funds: the mix against putting everything in the single best candidate for the goal
 function buyVsOne(P){
@@ -1097,15 +1167,21 @@ function buyVsOne(P){
     const h0=P.rows[0].e,alt=L.filter(e=>e.c!==h0.c).sort((p,q)=>goalScore(q,BUY.goal)-goalScore(p,BUY.goal))[0];
     if(!alt)return `<p class="empty">只買一檔，是因為符合條件的候選只有這一檔。</p>`;
     const s2=portSig([h0,alt],[0.8,0.2]),r2=totR(h0)!=null&&totR(alt)!=null?0.8*totR(h0)+0.2*totR(alt):null;
-    return `<h3>為什麼只買一檔</h3><p class="empty">我試過分散。例如改成 80% ${esc(h0.c)}、20% ${esc(alt.c)} ${esc(alt.n)}，近一年總報酬 ${r2==null?'—':pctS(r2)}、波動 ${s2==null?'—':f2(s2,1)+'%'}，全押 ${esc(h0.c)} 是 ${totR(h0)==null?'—':pctS(totR(h0))}、波動 ${P.sg==null?'—':f2(P.sg,1)+'%'}。${P.cands.list.length<=10?`這次符合條件的只有 ${P.cands.list.length} 檔，`:''}${r2!=null&&s2!=null&&P.sg!=null&&totR(h0)!=null?(r2>totR(h0)?(s2>P.sg?`報酬只多 ${f2(r2-totR(h0),1)} 個百分點，波動卻多 ${f2(s2-P.sg,1)} 個百分點，而且過去一年的報酬算的時候會往平均拉近一半，`:''):(s2<P.sg?`波動只降 ${f2(P.sg-s2,1)} 個百分點，報酬卻少 ${f2(totR(h0)-r2,1)} 個百分點，`:`報酬少、波動也沒降，`)):''}它們漲跌很同步，分散換不到更好的報酬和波動組合，所以算出來還是一檔最好。想分散的話，可以把單檔上限設成 40% 或 50%。</p>`;
+    const dA=divStat(P.rows.map(x=>[x.e,x.sh])),dB=divStat([[h0,Math.floor(0.8*BUY.amt/(h0.p*(1+FEE)))],[alt,Math.floor(0.2*BUY.amt/(alt.p*(1+FEE)))]]);
+    const tb=`<div class="scroll"><table><thead><tr><th></th><th>全押 ${esc(h0.c)}</th><th>80% ${esc(h0.c)} + 20% ${esc(alt.c)}</th></tr></thead><tbody>
+    <tr><td>近一年總報酬</td><td>${totR(h0)==null?'—':pctS(totR(h0))}</td><td>${r2==null?'—':pctS(r2)}</td></tr>
+    <tr><td>一年股價波動度</td><td>${P.sg==null?'—':f2(P.sg,1)+'%'}</td><td>${s2==null?'—':f2(s2,1)+'%'}</td></tr>${divRows(dA,dB)}</tbody></table></div>`;
+    if(BUY.n==1)return `<h3>只買一檔，為什麼是 ${esc(h0.c)}</h3>${tb}<p class="empty">你選了只買 1 檔，這是候選裡「${esc(Object.fromEntries(GOALS)[BUY.goal])}」把風險算進去後最好的一檔。上表是和分一點到第二檔的比較，想分散可以把「想買幾檔」改成 2 檔以上或不限。</p>`;
+    return `<h3>為什麼只買一檔</h3>${tb}<p class="empty">我試過分散。例如改成 80% ${esc(h0.c)}、20% ${esc(alt.c)} ${esc(alt.n)}，近一年總報酬 ${r2==null?'—':pctS(r2)}、波動 ${s2==null?'—':f2(s2,1)+'%'}，全押 ${esc(h0.c)} 是 ${totR(h0)==null?'—':pctS(totR(h0))}、波動 ${P.sg==null?'—':f2(P.sg,1)+'%'}。${P.cands.list.length<=10?`這次符合條件的只有 ${P.cands.list.length} 檔，`:''}${r2!=null&&s2!=null&&P.sg!=null&&totR(h0)!=null?(r2>totR(h0)?(s2>P.sg?`報酬只多 ${f2(r2-totR(h0),1)} 個百分點，波動卻多 ${f2(s2-P.sg,1)} 個百分點，而且過去一年的報酬算的時候會往平均拉近一半，`:''):(s2<P.sg?`波動只降 ${f2(P.sg-s2,1)} 個百分點，報酬卻少 ${f2(totR(h0)-r2,1)} 個百分點，`:`報酬少、波動也沒降，`)):''}它們漲跌很同步，分散換不到更好的報酬和波動組合，所以算出來還是一檔最好。想分散的話，可以把單檔上限設成 40% 或 50%。</p>`;
   }
   const tt=totR(top),dR=tt!=null&&P.tr!=null?tt-P.tr:null,dS=one!=null&&P.sg!=null?one-P.sg:null;
   const yr=P.cost?P.rows.reduce((a,x)=>a+susY(x.e)*x.cost,0)/P.cost:null;
-  return `<h3>為什麼是 ${P.rows.length} 檔</h3><div class="scroll"><table><thead><tr><th></th><th>全押 ${esc(top.c)}</th><th>這 ${P.rows.length} 檔</th></tr></thead><tbody>
+  return `<h3>${BUY.n?`這 ${P.rows.length} 檔和全押第一名比較`:`為什麼是 ${P.rows.length} 檔`}</h3><div class="scroll"><table><thead><tr><th></th><th>全押 ${esc(top.c)}</th><th>這 ${P.rows.length} 檔</th></tr></thead><tbody>
   <tr><td>近一年總報酬</td><td>${tt==null?'—':pctS(tt)}</td><td>${P.tr==null?'—':pctS(P.tr)}</td></tr>
   <tr><td>一年股價波動度</td><td>${one==null?'—':f2(one,1)+'%'}</td><td>${P.sg==null?'—':f2(P.sg,1)+'%'}</td></tr>
-  ${inc?`<tr><td>保守殖利率</td><td>${f2(susY(top))}%</td><td>${yr==null?'—':f2(yr)+'%'}</td></tr>`:''}</tbody></table></div>
-  <p class="empty">${esc(top.c)} ${esc(top.n)} 是候選裡「${esc(Object.fromEntries(GOALS)[BUY.goal])}」分數最高的一檔。${dR!=null&&dS!=null?(dR>0?`分成 ${P.rows.length} 檔，過去一年的報酬少了 ${f2(dR,1)} 個百分點，`:`分成 ${P.rows.length} 檔，過去一年的報酬反而多了 ${f2(-dR,1)} 個百分點，`)+(dS>0?`波動降低 ${f2(dS,1)} 個百分點。`:`波動多了 ${f2(-dS,1)} 個百分點。`):''}檔數是算出來的：各檔漲跌不會同步，分散能把波動壓下來${inc?'，領息也分散到多檔，萬一其中一檔降配息影響比較小':''}；再多加一檔時，降低的波動已經抵不過少掉的報酬，就停在這裡。</p>`;
+  <tr><td>保守殖利率</td><td>${f2(susY(top))}%</td><td>${yr==null?'—':f2(yr)+'%'}</td></tr>
+  ${divRows(divStat(allIn(top)),divStat(P.rows.map(x=>[x.e,x.sh])))}</tbody></table></div>
+  <p class="empty">${esc(top.c)} ${esc(top.n)} 是候選裡「${esc(Object.fromEntries(GOALS)[BUY.goal])}」分數最高的一檔。${dR!=null&&dS!=null?(dR>0?`分成 ${P.rows.length} 檔，過去一年的報酬少了 ${f2(dR,1)} 個百分點，`:`分成 ${P.rows.length} 檔，過去一年的報酬反而多了 ${f2(-dR,1)} 個百分點，`)+(dS>0?`波動降低 ${f2(dS,1)} 個百分點。`:`波動多了 ${f2(-dS,1)} 個百分點。`):''}${BUY.n?`你選了 ${BUY.n} 檔，我在候選裡試了不同的 ${BUY.n} 檔組合，這是把報酬和風險一起算分數最好的一組；不限檔數時，`:''}檔數是算出來的：各檔漲跌不會同步，分散能把波動壓下來${inc?'，領息也分散到多檔，萬一其中一檔降配息影響比較小':''}；再多加一檔時，降低的波動已經抵不過少掉的報酬，就停在這裡。</p>`;
 }
 function buyWhy(x,P,ins){
   const e=x.e,L=P.cands.list,out=[];
@@ -1146,9 +1222,9 @@ async function buyOut(){
   <p class="empty">照過去一年實際配息算，一年約 ${f0(yr)} 元；長條圖用保守殖利率算，比較不會被某一年特別多的配息灌高。</p>
   ${BUY.wl?`<p class="note">只從觀察名單挑：只用回測贏過平均的 ★ 訊號，${BUY.u!='s'?`ETF 用${[...SIG.good].map(k=>SIGN[k]).join('、')||'（目前沒有）'}，最近 5 個交易日亮燈的 ${SIG.wl.size} 檔`:''}${BUY.u=='b'?'；':''}${BUY.u!='e'?`個股用${(SSIG.good||[]).map(k=>SIGN[k]).join('、')||'（目前沒有）'}，最近 5 個交易日亮燈的 ${SSIG.wl.size} 檔`:''}。訊號是過去資料找出的異常，不代表會漲。</p>`:''}
   ${buyVsOne(P)}
-  ${P.rows.length==1&&BUY.amt<2*P.mn?`<p class="note">只買一檔是因為「每檔至少買」設了 ${f0(P.mn)} 元，預算不到它的兩倍。把它調低或按「自動」，就會分散成多檔。</p>`:''}
+  ${!BUY.n&&P.rows.length==1&&BUY.amt<2*P.mn?`<p class="note">只買一檔是因為「每檔至少買」設了 ${f0(P.mn)} 元，預算不到它的兩倍。把它調低或按「自動」，就會分散成多檔。</p>`:''}
   ${P.overCap?'<p class="note">因為每檔下限比較高、能選的檔數少，有一檔超過了單檔上限。</p>':''}
-  <p class="empty">怎麼挑的：${BUY.u!='s'?'先排除槓桿反向、期貨型、成立不到 1 年、規模不到 20 億元的 ETF':''}${BUY.u=='b'?'；':''}${BUY.u!='e'?'個股只用上市櫃滿 1 年、市值 30 億元以上、近 20 日平均每天成交 300 張以上的股票，不含管理股票和存託憑證；每檔個股最多占 10%、同一個產業合計最多 25%，避免押在少數幾家公司':''}${sk.length?`，再排除${sk.map(([k,v])=>`${k}的 ${v} 檔`).join('、')}`:''}；追蹤同一個指數的只留規模最大的一檔${P.cands.dup?`（排除 ${P.cands.dup} 檔）`:''}。接著在剩下的 ${P.cands.list.length} 檔裡，以「${esc(gl)}」為目標分配金額，同時把風險算進去：用每檔過去一年每天的漲跌（加回配息）算出彼此的相關性，${BUY.goal=='risk'?'找每單位波動報酬最高的配置':'報酬好但會一起大跌的組合要扣分'}${BUY.goal=='tr'||BUY.goal=='risk'?'；過去一年的報酬往平均拉近一半再算，因為一年的成績不一定會重演':''}${buyMon()||BUY.goal=='even'?'，並要求每個月都有息、每個月至少領到平均月份的一半':''}，每檔至少 ${f0(P.mn)} 元${BUY.min==='auto'?'（自動：預算的一成，介於 1,000 到 3 萬元）':''}、單檔最多 ${BUY.cap==100?'不限':BUY.cap+'%'}。股數用 ${esc(META.day)} 收盤價算，可買零股；手續費用牌告 0.1425% 估，沒算券商折扣。總報酬只有一年資料，過去漲多不代表之後會漲；領息用過去配息推估。交易所沒有公開每天持股，看不出不同 ETF 之間持股重複多少。這是用過去資料算出的參考，不是投資建議。</p>`;
+  <p class="empty">怎麼挑的：${BUY.u!='s'?'先排除槓桿反向、期貨型、成立不到 1 年、規模不到 20 億元的 ETF':''}${BUY.u=='b'?'；':''}${BUY.u!='e'?'個股只用上市櫃滿 1 年、市值 30 億元以上、近 20 日平均每天成交 300 張以上的股票，不含管理股票和存託憑證；每檔個股最多占 10%、同一個產業合計最多 25%，避免押在少數幾家公司':''}${sk.length?`，再排除${sk.map(([k,v])=>`${k}的 ${v} 檔`).join('、')}`:''}；追蹤同一個指數的只留規模最大的一檔${P.cands.dup?`（排除 ${P.cands.dup} 檔）`:''}。接著在剩下的 ${P.cands.list.length} 檔裡，以「${esc(gl)}」為目標分配金額，同時把風險算進去：用每檔過去一年每天的漲跌（加回配息）算出彼此的相關性，${BUY.goal=='risk'?'找每單位波動報酬最高的配置':'報酬好但會一起大跌的組合要扣分'}${BUY.goal=='tr'||BUY.goal=='risk'?'；過去一年的報酬往平均拉近一半再算，因為一年的成績不一定會重演':''}${buyMon()||BUY.goal=='even'?'，並要求每個月都有息、每個月至少領到平均月份的一半':''}，每檔至少 ${f0(P.mn)} 元${BUY.min==='auto'?`（自動：預算的${BUY.u=='e'?'一成':'二十分之一'}，介於 1,000 到 3 萬元）`:''}、單檔最多 ${BUY.cap==100?'不限':BUY.cap+'%'}${BUY.n?`。你選了 ${BUY.n} 檔，所以固定挑 ${BUY.n} 檔，單檔上限至少放寬到 ${Math.ceil(100/BUY.n)}%${buyMon()?'；檔數太少、做不到每個月都有息時，就不強制這一條':''}${BUY.u!='e'&&BUY.n<5?'，個股的 10% 和產業 25% 上限也跟著放寬，風險比較集中':''}`:''}。股數用 ${esc(META.day)} 收盤價算，可買零股；手續費用牌告 0.1425% 估，沒算券商折扣。總報酬只有一年資料，過去漲多不代表之後會漲；領息用過去配息推估。交易所沒有公開每天持股，看不出不同 ETF 之間持股重複多少。這是用過去資料算出的參考，不是投資建議。</p>`;
 }
 function buyPage(){
   lastList='#buy';
@@ -1158,8 +1234,9 @@ function buyPage(){
   <h3>從哪裡挑</h3><div class="seg">${[['e','只買 ETF'],['s','只買個股'],['b','ETF 和個股都考慮']].map(([k,l])=>`<button data-bu="${k}" aria-pressed="${BUY.u==k}">${l}</button>`).join('')}</div>
   <h3>以什麼為目標</h3><div class="seg" style="flex-wrap:wrap">${GOALS.map(([k,l])=>`<button data-bgoal="${k}" aria-pressed="${BUY.goal==k}">${l}</button>`).join('')}</div>
   ${BUY.u=='s'?'':`<h3>ETF 類型</h3>`}<div class="seg"${BUY.u=='s'?' style="display:none"':''}>${[['equity','股票型'],['bond','債券型'],['any','不限']].map(([k,l])=>`<button data-bt="${k}" aria-pressed="${BUY.t==k}">${l}</button>`).join('')}</div>
+  <h3>想買幾檔</h3><div class="seg" style="flex-wrap:wrap">${[1,2,3,5,0].map(v=>`<button data-bn="${v}" aria-pressed="${BUY.n==v}">${v?v+' 檔':'不限'}</button>`).join('')}</div>
   <h3>每檔至少買</h3><div class="seg" style="flex-wrap:wrap"><button data-bmin="auto" aria-pressed="${BUY.min==='auto'}">自動</button>${[10000,30000,50000,100000].map(v=>`<button data-bmin="${v}" aria-pressed="${BUY.min===v}">${v/10000} 萬</button>`).join('')}</div>
-  <h3>單檔最多占</h3><div class="seg" style="flex-wrap:wrap">${[30,40,50,100].map(v=>`<button data-bcap="${v}" aria-pressed="${BUY.cap==v}">${v==100?'不限':v+'%'}</button>`).join('')}</div>
+  <h3>單檔最多占${BUY.n?`<small style="font-weight:400">（選了 ${BUY.n} 檔時，至少放寬到 ${Math.ceil(100/BUY.n)}%）</small>`:''}</h3><div class="seg" style="flex-wrap:wrap">${[30,40,50,100].map(v=>`<button data-bcap="${v}" aria-pressed="${BUY.cap==v}">${v==100?'不限':v+'%'}</button>`).join('')}</div>
   <div class="seg">${BUY.u=='s'?'':`<button data-bmon aria-pressed="${!!BUY.monthly}">${BUY.monthly?'✓ ':''}每個月都要有息</button>`}<button data-bwl aria-pressed="${!!BUY.wl}">${BUY.wl?'✓ ':''}只從觀察名單挑</button></div>
   <div id="bout"><p class="empty">計算中…</p></div>
   </div>`;
@@ -1174,6 +1251,7 @@ function buyClick(t){
   if(d.bamt){BUY.amt=+d.bamt;re();return true}
   if(d.bgoal){BUY.goal=d.bgoal;re();return true}
   if(d.bu){BUY.u=d.bu;re();return true}
+  if(d.bn!=null){BUY.n=+d.bn;re();return true}
   if(d.bt){BUY.t=d.bt;re();return true}
   if(d.bmin){BUY.min=d.bmin==='auto'?'auto':+d.bmin;re();return true}
   if(d.bcap){BUY.cap=+d.bcap;re();return true}
