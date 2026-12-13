@@ -420,6 +420,7 @@ def metrics(e, px, navs, dv, today, ye=None):
     yr_ago = (tod - dt.timedelta(days=365)).isoformat()
     last12 = [x for x in dv if yr_ago < x[0] <= today]
     m["div12"] = round(sum(x[1] for x in last12), 4) if last12 else 0.0
+    m["dl"] = [[x[0], round(x[1], 4)] for x in sorted(last12)]
     m["yld"] = round(m["div12"] / close * 100, 2) if close and last12 else (0.0 if close else None)
     n = len(last12)
     name = e["name"] + e["full"]
@@ -553,7 +554,7 @@ def write_dist(etfs, allnav, prods, state, day):
             "pr": nv[-1][2] if nv and nv[-1][0] == e.get("qdate") and nv[-1][2] is not None else None,
             "en": a.get("est"), "ep": a.get("prem"),
             "aum": aum, "ho": p.get("holders"), "v20": m["vol20"], "r1m": m["r1m"], "r3m": m["r3m"], "r1y": m["r1y"],
-            "sg": m["sigma"], "d12": m["div12"], "y": m["yld"], "fq": m["freq"], "ag": age, "new": is_new,
+            "sg": m["sigma"], "d12": m["div12"], "y": m["yld"], "fq": m["freq"], "dl": m["dl"], "ag": age, "new": is_new,
             "s": st, "th": th,
         }
         out.append(row)

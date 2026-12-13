@@ -271,6 +271,7 @@ function home(){
     <div id="qres">${q?`<div class="grid">${res.map(card).join('')||'<p class="empty">找不到符合的 ETF</p>'}</div>`:''}</div>
     <h2>自選</h2>${w.length?`<div class="row">${w.map(card).join('')}</div>`:'<p class="empty">還沒有自選。打開任一檔 ETF，按「加入自選」。</p>'}
     ${w.length?`<h2>自選領息試算</h2><p class="empty">在每檔填上投資金額，算出整個自選每個月大約領多少。</p><div id="wcalc"><p class="empty">讀取配息紀錄中…</p></div>`:''}
+    <h2>領息試算</h2><div class="amtrow"><button class="primary" data-go="plan" style="text-align:left;padding:10px 16px"><b>定期定額與月月收息組合</b><br><small>每月投入多少、每月領多少，自動配出每個月都有息的組合</small></button></div>
     ${nw.length?`<h2>新上市</h2><div class="row">${sorted(nw).map(card).join('')}</div>`:''}
     <p class="empty" style="margin-top:22px">點方格看該類全部 ETF；按「+」可把不同條件疊加，例如「高股息 + 月配 + 殖利率6%以上」。</p>
     ${GROUPS.filter(g=>g.key!='新上市').map(g=>`<h2>${esc(g.name)}</h2><div class="tiles">${g.ids.map(tile).join('')}</div>`).join('')}
@@ -378,6 +379,7 @@ async function detail(c){
     <h2>配息試算</h2>
     <div class="amtrow"><label for="amt">投資金額（元）</label><input class="amt" id="amt" inputmode="numeric" value="${esc(f0(AMT[c]||100000))}"><span class="seg">${[50000,100000,300000,1000000].map(v=>`<button data-amtset="${v}">${v>=10000?v/10000+' 萬':v}</button>`).join('')}</span></div>
     <div id="calc">${calcOut(e,d.dv,AMT[c]||100000)}</div>
+    <p><button data-plan="${esc(c)}">改用定期定額試算這檔 →</button></p>
     <h2>成分股與產業分類</h2>
     <p class="note">成分股進出紀錄、持股產業分類、台積電占比與前十大集中度需要每日持股明細。交易所、櫃買中心與集保都沒有提供全部 ETF 的免費每日持股資料，各投信網站格式也不同，所以這部分暫時沒有提供，也不會用估計值填充。</p>`;
   for(const s of document.querySelectorAll('svg.chart'))ro.observe(s);
@@ -388,6 +390,163 @@ async function detail(c){
   detail.setAmt=v=>{ai.value=f0(v);upd();saveAmt(c,v)};
 }
 
+/* ---------- 定期定額 & 月月收息 ---------- */
+let PLAN=lsGet('etf-plan',{rows:[{c:'',amt:10000}],n:24,re:false});
+let COMBO=lsGet('etf-combo',{amt:30000,t:'equity',s:'aum',a:'even',pick:{}});
+const QG=[[1,4,7,10],[2,5,8,11],[3,6,9,12]];
+const etfLabel=e=>e?e.c+' '+e.n:'';
+function findEtf(v){
+  v=String(v||'').trim();if(!v)return null;
+  const t=v.split(/\s+/)[0].toUpperCase();if(BY[t])return BY[t];
+  const l=v.toLowerCase();return ETF.find(e=>e.n.toLowerCase()===l)||ETF.find(e=>(e.c+' '+e.n).toLowerCase().includes(l))||null;
+}
+function perMonth(e){const m=Array(12).fill(0);for(const r of e.dl||[])m[+r[0].slice(5,7)-1]+=r[1];return m}
+const payMonths=e=>[...new Set((e.dl||[]).map(r=>+r[0].slice(5,7)))].sort((a,b)=>a-b);
+function startYM(){const [y,m]=(META.day||'2026-01-01').split('-').map(Number);return m==12?[y+1,1]:[y,m+1]}
+// buy whole shares at the start of each month at the latest close (leftover cash carries over);
+// a month pays only if an ETF went ex-dividend in that calendar month over the past 12 months
+function simulate(rows,n,re){
+  const [y0,m0]=startYM();
+  const st=rows.map(r=>({e:BY[r.c],a:r.amt,sh:0,cash:0,got:0})).filter(s=>s.e&&s.e.p>0&&s.a>0);
+  for(const s of st)s.pm=perMonth(s.e);
+  const months=[];let inv=0;
+  for(let k=0;k<n;k++){
+    const mi=(m0-1+k)%12,y=y0+Math.floor((m0-1+k)/12);let div=0;const by=[];
+    for(const s of st){
+      s.cash+=s.a;inv+=s.a;const b=Math.floor(s.cash/s.e.p);s.sh+=b;s.cash-=b*s.e.p;
+      const d=s.sh*s.pm[mi];if(d>0){div+=d;s.got+=d;by.push(s.e.c)}
+      if(re)s.cash+=d;
+    }
+    months.push({y,m:mi+1,inv,div,by});
+  }
+  return {months,st};
+}
+function nBars(vals,labels){
+  const n=vals.length,mx=Math.max(...vals,1),step=n<=12?1:n<=24?2:n<=36?3:6;
+  return `<div class="mbars" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${vals.map((v,i)=>`<div><span class="mv">${n<=24&&v?f0(v):''}</span><i style="height:${Math.round(v/mx*100)}%"></i><span>${i%step==0?labels[i]:''}</span></div>`).join('')}</div>`;
+}
+const ymL=(x,short)=>short?`${x.m}月`:`${String(x.y).slice(2)}/${x.m}`;
+function avgPaying(ms){const p=ms.filter(x=>x.div>0);return {n:p.length,avg:p.length?p.reduce((a,x)=>a+x.div,0)/p.length:0,all:ms.reduce((a,x)=>a+x.div,0)/(ms.length||1),tot:ms.reduce((a,x)=>a+x.div,0)}}
+function planRowsHtml(){
+  return PLAN.rows.map((r,i)=>`<div class="amtrow prow" style="margin:6px 0"><input class="amt pc" list="etfl" data-pi="${i}" placeholder="代號或名稱" value="${esc(etfLabel(BY[r.c])||r.q||'')}" aria-label="ETF" style="flex:1 1 12em;width:auto"><input class="amt pa" data-pi="${i}" inputmode="numeric" placeholder="每月投入" value="${r.amt?esc(f0(r.amt)):''}" aria-label="每月投入金額" style="width:8.5em"><button data-prm="${i}" aria-label="移除這一檔">移除</button></div>`).join('');
+}
+function planOut(){
+  const rows=PLAN.rows.filter(r=>BY[r.c]&&r.amt>0);
+  if(!rows.length)return '<p class="empty">選一檔 ETF 並填每月投入金額，就會算出來。</p>';
+  const {months,st}=simulate(rows,PLAN.n,PLAN.re);
+  const per=rows.reduce((a,r)=>a+r.amt,0),A=avgPaying(months),L=avgPaying(months.slice(-12));
+  const noDiv=st.filter(s=>!(s.e.dl||[]).length);
+  return `<div class="kv" style="margin-top:12px">
+    <div><span>每月投入</span><b>${f0(per)} 元</b></div>
+    <div><span>${PLAN.n/12} 年總投入</span><b>${f0(months[months.length-1].inv)} 元</b></div>
+    <div><span>期間領息合計</span><b>${f0(A.tot)} 元</b></div>
+    <div><span>有配息的月份</span><b>${A.n} / ${months.length} 個月</b></div>
+    <div><span>有配息月份平均每月</span><b>${f0(A.avg)} 元</b></div>
+    <div><span>最後一年有配息月份平均</span><b>${f0(L.avg)} 元</b></div></div>
+  <p class="empty" style="margin-top:6px">「有配息月份平均」不把沒配息的月份算進去。若每個月都平均攤，期間是每月 ${f0(A.all)} 元，最後一年是每月 ${f0(L.all)} 元。</p>
+  ${noDiv.length?`<p class="note">${noDiv.map(s=>esc(s.e.c+' '+s.e.n)).join('、')} 過去一年沒有配息，所以不會領到息。</p>`:''}
+  <h3>每個月領息（依除息月份）</h3>${nBars(months.map(x=>x.div),months.map(x=>ymL(x,months.length<=12)))}
+  <div class="scroll"><table><thead><tr><th>ETF</th><th>每月投入</th><th>配息月份</th><th>期末股數</th><th>期間領息</th></tr></thead><tbody>${st.map(s=>`<tr><td>${esc(s.e.c)} ${esc(s.e.n)}</td><td>${f0(s.a)}</td><td>${payMonths(s.e).join('、')||'—'}${payMonths(s.e).length?' 月':''}</td><td>${f0(s.sh)}</td><td>${f0(s.got)}</td></tr>`).join('')}</tbody></table></div>
+  <h3>逐月明細</h3>
+  <div class="scroll"><table><thead><tr><th>月份</th><th>累積投入</th><th>當月領息</th><th>配息的 ETF</th></tr></thead><tbody>${months.map(x=>`<tr><td>${x.y}/${x.m}</td><td>${f0(x.inv)}</td><td>${x.div>0?f0(x.div):'<span class="empty">0</span>'}</td><td style="text-align:left">${x.div>0?esc(x.by.join('、')):'<span class="empty">沒有配息，不列入平均</span>'}</td></tr>`).join('')}</tbody></table></div>
+  <p class="empty">假設每月初用 ${esc(META.day)} 收盤價買進整股，零頭留到下個月；每檔照過去 12 個月實際除息的月份和金額重複，除息當月持有幾股就領幾股的息${PLAN.re?'，領到的息併入下個月一起買':''}。股價和配息未來都會變，實際入帳約在除息後 2 到 4 週，未扣二代健保補充保費、手續費與匯費。</p>`;
+}
+function comboCands(){
+  return ETF.filter(e=>!e.s.includes('levinv')&&!e.s.includes('futures')&&(e.ag||0)>=1&&(e.aum||0)>=20&&(e.dl||[]).length&&e.p>0&&(COMBO.t=='any'||e.s.includes(COMBO.t)));
+}
+const cKey={y:e=>-(e.y||0),aum:e=>-(e.aum||0),sg:e=>e.sg??99};
+function comboPick(){
+  const C=comboCands(),key=cKey[COMBO.s];
+  const groups=QG.map((g,i)=>{const list=C.filter(e=>e.dl.length==4&&payMonths(e).join()==g.join()).sort((a,b)=>key(a)-key(b));
+    const ch=list.find(e=>e.c==COMBO.pick[i])||list[0];return {g,list,ch}});
+  const monthly=C.filter(e=>payMonths(e).length>=11).sort((a,b)=>key(a)-key(b)).slice(0,3);
+  return {groups,monthly};
+}
+function comboAlloc(chs,amt){
+  const w=COMBO.a=='even'?chs.map(e=>1/Math.max(e.y||0.1,0.1)):chs.map(()=>1);const sw=w.reduce((a,b)=>a+b,0);
+  const out=chs.map((e,i)=>Math.round(amt*w[i]/sw/100)*100);out[out.length-1]+=amt-out.reduce((a,b)=>a+b,0);
+  return chs.map((e,i)=>({c:e.c,amt:out[i]}));
+}
+function comboOut(){
+  const amt=COMBO.amt;if(!(amt>0))return '<p class="empty">填每月投入金額，就會配出組合。</p>';
+  const {groups,monthly}=comboPick();
+  const miss=groups.filter(x=>!x.ch);
+  const crit={y:'過去一年殖利率最高',aum:'規模最大',sg:'一年股價波動最低'}[COMBO.s];
+  let html='';
+  if(miss.length)html+=`<p class="note">照目前的條件，找不到 ${miss.map(x=>x.g.join('、')+' 月').join('；')} 配息的 ETF。可以把類型換成「不限」，或改用下面的月配息 ETF。</p>`;
+  else{
+    const rows=comboAlloc(groups.map(x=>x.ch),amt);
+    const {months}=simulate(rows,24,false),y2=months.slice(12),S=avgPaying(y2),vals=y2.map(x=>x.div);
+    html+=`<div class="kv" style="margin-top:12px"><div><span>投入滿一年後，每月平均領息</span><b>${f0(S.all)} 元</b></div><div><span>領最少的月份</span><b>${f0(Math.min(...vals))} 元</b></div><div><span>領最多的月份</span><b>${f0(Math.max(...vals))} 元</b></div><div><span>有配息的月份</span><b>${S.n} / 12 個月</b></div></div>
+    <h3>第二年每個月領息（依除息月份）</h3>${nBars(vals,y2.map(x=>x.m+'月'))}
+    ${groups.map((x,i)=>{const r=rows[i];const alt=x.list.filter(e=>e!==x.ch).slice(0,2);
+      return `<h3>${x.g.join('、')} 月配息</h3><div class="amtrow"><button data-etf="${esc(x.ch.c)}" style="text-align:left;flex:1 1 14em"><b>${esc(x.ch.c)} ${esc(x.ch.n)}</b><br><small>殖利率 ${f2(x.ch.y)}% · 規模 ${f0(x.ch.aum)} 億 · 每月投入 <b>${f0(r.amt)} 元</b></small></button></div>
+      ${alt.length?`<div class="amtrow" style="margin-top:6px">${alt.map(e=>`<button data-cpick="${i}:${esc(e.c)}" style="min-height:36px;font-size:14px">換成 ${esc(e.c)} ${esc(e.n)}（${f2(e.y)}%）</button>`).join('')}</div>`:''}`}).join('')}
+    <p style="margin-top:14px"><button class="primary" data-capply>套用到上面的定期定額試算</button></p>`;
+  }
+  if(monthly.length)html+=`<h3>或只買一檔月配息 ETF</h3><div class="amtrow">${monthly.map(e=>`<button data-pone="${esc(e.c)}" style="text-align:left;flex:1 1 14em"><b>${esc(e.c)} ${esc(e.n)}</b><br><small>殖利率 ${f2(e.y)}% · 規模 ${f0(e.aum)} 億 · 按這裡用每月 ${f0(amt)} 元試算</small></button>`).join('')}</div>`;
+  html+=`<p class="empty">怎麼算「最佳」：每組挑${crit}的一檔，三組配息月份錯開（1、4、7、10 月／2、5、8、11 月／3、6、9、12 月），每個月都有息。${COMBO.a=='even'?'金額依殖利率反向分配，殖利率低的多放一點，讓每個月領到的錢盡量一樣多。':'三檔每月投入金額相同。'}只挑成立滿 1 年、規模 20 億元以上、過去一年剛好配 4 次、不是槓桿反向或期貨型的 ETF。這是用過去配息推估，不是投資建議。</p>`;
+  return html;
+}
+function planPage(){
+  lastList='#plan';
+  app.innerHTML=`<div class="top"><button id="home">← 回首頁</button><h1>領息試算</h1></div><div class="wrap">
+  <datalist id="etfl">${sorted(ETF).map(e=>`<option value="${esc(etfLabel(e))}"></option>`).join('')}</datalist>
+  <h2 id="ptop">定期定額：每月投入，每月領多少</h2>
+  <p class="empty">選 ETF 和每月投入金額。股數逐月累積，當月有除息才領得到；沒配息的月份記 0，不列入平均。</p>
+  <div id="prows">${planRowsHtml()}</div>
+  <div class="amtrow" style="margin-top:6px"><button data-padd>＋ 加一檔</button>${WATCH.size?'<button data-pwatch>從自選帶入</button>':''}</div>
+  <h3>試算多久</h3><div class="seg">${[12,24,36,60].map(n=>`<button data-pn="${n}" aria-pressed="${PLAN.n==n}">${n/12} 年</button>`).join('')}</div>
+  <div class="seg"><button data-pre aria-pressed="${!!PLAN.re}">${PLAN.re?'✓ ':''}股息再投入</button></div>
+  <div id="pout">${planOut()}</div>
+  <h2 id="ctop">月月收息組合</h2>
+  <p class="empty">挑配息月份錯開的 ETF，配好每月投入金額，讓每個月都有息可領。</p>
+  <div class="amtrow"><label for="camt">每月投入</label><input class="amt" id="camt" inputmode="numeric" value="${COMBO.amt?esc(f0(COMBO.amt)):''}"></div>
+  <h3>類型</h3><div class="seg">${[['equity','股票型'],['bond','債券型'],['any','不限']].map(([k,l])=>`<button data-ct="${k}" aria-pressed="${COMBO.t==k}">${l}</button>`).join('')}</div>
+  <h3>每組挑哪一檔</h3><div class="seg" style="flex-wrap:wrap">${[['y','殖利率最高'],['aum','規模最大'],['sg','波動最低']].map(([k,l])=>`<button data-cs="${k}" aria-pressed="${COMBO.s==k}">${l}</button>`).join('')}</div>
+  <h3>金額怎麼分</h3><div class="seg" style="flex-wrap:wrap">${[['even','每月領息最平均'],['same','三檔金額相同']].map(([k,l])=>`<button data-ca="${k}" aria-pressed="${COMBO.a==k}">${l}</button>`).join('')}</div>
+  <div id="cout">${comboOut()}</div>
+  </div>`;
+  bindPlan();
+  const ca=$('#camt');
+  ca.oninput=()=>{COMBO.amt=parseAmt(ca.value);$('#cout').innerHTML=comboOut()};
+  ca.onchange=()=>{ca.value=COMBO.amt?f0(COMBO.amt):'';lsSet('etf-combo',COMBO)};
+}
+function savePlan(){lsSet('etf-plan',PLAN)}
+function bindPlan(){
+  for(const inp of document.querySelectorAll('input.pc')){
+    const set=()=>{const r=PLAN.rows[+inp.dataset.pi],e=findEtf(inp.value);r.c=e?e.c:'';r.q=e?'':inp.value;$('#pout').innerHTML=planOut();savePlan();return e};
+    inp.oninput=()=>{if(BY[inp.value.split(/\s+/)[0].toUpperCase()]&&inp.value.includes(' '))set()};
+    inp.onchange=()=>{const e=set();if(e)inp.value=etfLabel(e)};
+  }
+  for(const inp of document.querySelectorAll('input.pa')){
+    inp.oninput=()=>{PLAN.rows[+inp.dataset.pi].amt=parseAmt(inp.value);$('#pout').innerHTML=planOut()};
+    inp.onchange=()=>{const v=parseAmt(inp.value);inp.value=v?f0(v):'';savePlan()};
+  }
+}
+function planRedraw(scrollTo){
+  $('#prows').innerHTML=planRowsHtml();bindPlan();$('#pout').innerHTML=planOut();savePlan();
+  for(const b of document.querySelectorAll('[data-pn]'))b.setAttribute('aria-pressed',PLAN.n==+b.dataset.pn);
+  const pr=document.querySelector('[data-pre]');if(pr){pr.setAttribute('aria-pressed',!!PLAN.re);pr.textContent=(PLAN.re?'✓ ':'')+'股息再投入'}
+  if(scrollTo)$('#ptop').scrollIntoView({block:'start'});
+}
+function planClick(t){
+  const d=t.dataset;
+  if('padd' in d){PLAN.rows.push({c:'',amt:10000});planRedraw();return true}
+  if(d.prm!=null){PLAN.rows.splice(+d.prm,1);if(!PLAN.rows.length)PLAN.rows.push({c:'',amt:10000});planRedraw();return true}
+  if('pwatch' in d){const have=new Set(PLAN.rows.map(r=>r.c));PLAN.rows=PLAN.rows.filter(r=>r.c);for(const c of WATCH)if(BY[c]&&!have.has(c))PLAN.rows.push({c,amt:10000});if(!PLAN.rows.length)PLAN.rows.push({c:'',amt:10000});planRedraw();return true}
+  if(d.pn){PLAN.n=+d.pn;planRedraw();return true}
+  if('pre' in d){PLAN.re=!PLAN.re;planRedraw();return true}
+  if(d.pone){PLAN.rows=[{c:d.pone,amt:COMBO.amt||10000}];planRedraw(true);return true}
+  const cs=()=>{lsSet('etf-combo',COMBO);$('#cout').innerHTML=comboOut();for(const [a,k] of [['ct','t'],['cs','s'],['ca','a']])for(const b of document.querySelectorAll(`[data-${a}]`))b.setAttribute('aria-pressed',COMBO[k]==b.dataset[a])};
+  if(d.ct){COMBO.t=d.ct;COMBO.pick={};cs();return true}
+  if(d.cs){COMBO.s=d.cs;COMBO.pick={};cs();return true}
+  if(d.ca){COMBO.a=d.ca;cs();return true}
+  if(d.cpick){const [i,c]=d.cpick.split(':');COMBO.pick[i]=c;cs();return true}
+  if('capply' in d){const {groups}=comboPick();if(groups.every(x=>x.ch)){PLAN.rows=comboAlloc(groups.map(x=>x.ch),COMBO.amt);PLAN.n=Math.max(PLAN.n,24);planRedraw(true)}return true}
+  return false;
+}
+
 /* ---------- routing & events ---------- */
 let prevHash='';
 function route(){
@@ -395,6 +554,7 @@ function route(){
   if(h.startsWith('etf-'))detail(h.slice(4));
   else if(h.startsWith('cat-'))catPage(h.slice(4));
   else if(h=='pick')pickPage();
+  else if(h=='plan')planPage();
   else home();
   if(prevHash!==h)window.scrollTo(0,0);prevHash=h;
 }
@@ -406,6 +566,9 @@ app.addEventListener('click',ev=>{
   if(t.dataset.watch){toggleWatch(t.dataset.watch);t.textContent=WATCH.has(t.dataset.watch)?'★ 已自選':'☆ 加入自選';return}
   if(t.dataset.amtset){detail.setAmt&&detail.setAmt(+t.dataset.amtset);return}
   if(t.dataset.mode){detail.mode=t.dataset.mode;detail(location.hash.slice(5));return}
+  if(t.dataset.go){location.hash=t.dataset.go;return}
+  if(t.dataset.plan){PLAN.rows=[{c:t.dataset.plan,amt:10000}];lsSet('etf-plan',PLAN);location.hash='plan';return}
+  if(location.hash=='#plan'&&planClick(t))return;
   if(t.id=='home'){location.hash='';return}
   if(t.id=='back'){location.hash=lastList||'';return}
   if(t.id=='see'){location.hash='pick';return}
@@ -417,7 +580,7 @@ fetch('data/meta.json').then(r=>r.json()).then(m=>{META=m;return fetch('data/etf
   ETF=list;BY=Object.fromEntries(list.map(e=>[e.c,e]));
   buildCats();
   for(const id of [...STACK])if(!CATS[id])STACK.delete(id);
-  const h=location.hash.slice(1);if(h.startsWith('cat-')||h=='pick')lastList='#'+h;
+  const h=location.hash.slice(1);if(h.startsWith('cat-')||h=='pick'||h=='plan')lastList='#'+h;
   route();initDB();
 }).catch(()=>{app.innerHTML='<div class="wrap"><p style="padding-top:40px">資料讀取失敗，請稍後重新整理。</p></div>'});
 }
