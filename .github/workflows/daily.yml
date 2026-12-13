@@ -28,7 +28,9 @@ jobs:
       - name: build
         if: github.event.inputs.stocks != 'probe'
         run: |
-          if [ "${{ github.event.inputs.backfill }}" = "1" ]; then python -m pipeline.build --backfill; else python -m pipeline.build; fi
+          if [ "${{ github.event.inputs.backfill }}" = "1" ]; then python -m pipeline.build --backfill
+          elif [ "${{ github.event.inputs.stocks }}" = "backfill" ]; then python -m pipeline.build --stocks-backfill
+          else python -m pipeline.build; fi
       - name: commit
         if: always() && github.event.inputs.stocks != 'probe'
         run: |

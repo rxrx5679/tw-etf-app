@@ -518,6 +518,13 @@ def main():
         backfill(state, codes, codesL, codesO)
     save_state(state)
     write_dist(etfs, allnav, prods, state, day)
+    try:
+        from pipeline import stocks
+        stocks.run(quotes, day, do_backfill="--stocks-backfill" in sys.argv)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        print("stock update failed; ETF data was still written")
 
 
 def write_dist(etfs, allnav, prods, state, day):
