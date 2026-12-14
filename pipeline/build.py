@@ -127,13 +127,19 @@ def src_quotes():
                 "chg": num(r.get("Change")), "mkt": "上櫃"}
     # The open-data feeds above can lag a day behind. When the exchanges' own daily
     # close pages already have today's (Taipei) session, use those instead.
-    t = (dt.datetime.utcnow() + dt.timedelta(hours=8)).date()
-    if t.weekday() < 5 and (day or "") < t.isoformat():
+    now = (dt.datetime.utcnow() + dt.timedelta(hours=8)).date()
+    for back in range(5):            # newest session first, back to the feed's own day
+        t = now - dt.timedelta(days=back)
+        if (day or "") >= t.isoformat():
+            break
+        if t.weekday() >= 5:
+            continue
         n = _today_twse(t, q)
         if n:
             n += _today_tpex(t, q)
             day = t.isoformat()
-            print("same-day quotes from exchange pages:", n, "codes for", day)
+            print("newer quotes from exchange pages:", n, "codes for", day)
+            break
     return q, day
 
 
