@@ -125,7 +125,66 @@ def src_quotes():
         d = roc2iso(r.get("Date"))
         q[c] = {"d": d, "close": num(r.get("Close")), "vol": num(r.get("TradingShares")),
                 "chg": num(r.get("Change")), "mkt": "上櫃"}
+    # The open-data feeds above can lag a day behind. When the exchanges' own daily
+    # close pages already have today's (Taipei) session, use those instead.
+    t = (dt.datetime.utcnow() + dt.timedelta(hours=8)).date()
+    if t.weekday() < 5 and (day or "") < t.isoformat():
+        n = _today_twse(t, q)
+        if n:
+            n += _today_tpex(t, q)
+            day = t.isoformat()
+            print("same-day quotes from exchange pages:", n, "codes for", day)
     return q, day
+
+
+def _sign(s):
+    s = re.sub(r"<[^>]+>", "", str(s or "")).strip()
+    return -1 if "-" in s else (1 if "+" in s else 0)
+
+
+def _today_twse(t, q):
+    try:
+        j = jget(f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={t:%Y%m%d}&type=ALLBUT0999&response=json", gap=3)
+    except Exception as e:
+        print("MI_INDEX fail", e); return 0
+    if not j or j.get("stat") != "OK":
+        return 0
+    n = 0
+    for tb in j.get("tables", []):
+        if "每日收盤行情" not in (tb.get("title") or "") or not tb.get("data"):
+            continue
+        f = tb["fields"]
+        try:
+            ic, iv, ip, isg, idf = f.index("證券代號"), f.index("成交股數"), f.index("收盤價"), f.index("漲跌(+/-)"), f.index("漲跌價差")
+        except ValueError:
+            return 0
+        for r in tb["data"]:
+            p = num(r[ip])
+            if p is None:
+                continue
+            d = num(r[idf])
+            q[r[ic].strip()] = {"d": t.isoformat(), "close": p, "vol": num(r[iv]),
+                                "chg": (d * _sign(r[isg])) if d is not None else None, "mkt": "上市"}
+            n += 1
+    return n
+
+
+def _today_tpex(t, q):
+    try:
+        j = jget(f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={t:%Y/%m/%d}&type=AL&response=json", gap=3)
+    except Exception as e:
+        print("tpex otc fail", e); return 0
+    if not j:
+        return 0
+    n = 0
+    for tb in j.get("tables", []):
+        for r in tb.get("data") or []:
+            p = num(r[2])
+            if p is None:
+                continue
+            q[r[0].strip()] = {"d": t.isoformat(), "close": p, "vol": num(r[7]), "chg": num(r[3]), "mkt": "上櫃"}
+            n += 1
+    return n
 
 
 def src_allnav():
