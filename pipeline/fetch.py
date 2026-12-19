@@ -26,14 +26,14 @@ def get(url, gap=1.2, tries=3, **kw):
     return None
 
 
-def post(url, data, gap=1.5, tries=3, referer=None):
+def post(url, data, gap=1.5, tries=3, referer=None, timeout=60):
     h = {"X-Requested-With": "XMLHttpRequest"}
     if referer:
         h["Referer"] = referer
     for i in range(tries):
         _wait(gap)
         try:
-            r = S.post(url, data=data, timeout=60, headers=h)
+            r = S.post(url, data=data, timeout=timeout, headers=h)
             if r.status_code == 200:
                 return r
             print("HTTP", r.status_code, url)

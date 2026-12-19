@@ -70,11 +70,12 @@ def prev_weekday(iso, px):
     return d.isoformat()
 
 
-def nav_chart(c, days, nav):
+def nav_chart(c, days, nav, gap=1.5, timeout=60, tries=3):
     end = dt.date.today()
     start = end - dt.timedelta(days=days)
     r = post("https://www.twse.com.tw/zh/ETFortune/ajaxEtfInfoChart",
-             {"id": c, "startDate": f"{start:%Y/%m/%d}", "endDate": f"{end:%Y/%m/%d}", "type": "fundPric"}, gap=1.5, referer=TWSE_ETF_REF)
+             {"id": c, "startDate": f"{start:%Y/%m/%d}", "endDate": f"{end:%Y/%m/%d}", "type": "fundPric"},
+             gap=gap, tries=tries, timeout=timeout, referer=TWSE_ETF_REF)
     if r is None:
         return False
     try:
@@ -566,14 +567,20 @@ def main():
         if e["close"] is not None and e["qdate"]:
             put_series(state["prices"], c, [e["qdate"], e["close"], e["volToday"] or 0])
         a = allnav.get(c)
-        if e["market"] == "上櫃" and a and a["nav"] is not None and a["date"]:
-            # all_etf 'h' is the previous trading day's official NAV (listed ETFs get theirs from TWSE below)
+        if a and a["nav"] is not None and a["date"]:
+            # all_etf 'h' is the previous trading day's official NAV, for listed and OTC ETFs alike.
+            # Listed ETFs get same-day NAV from TWSE below; a stored TWSE value is never overwritten.
             nd = prev_weekday(a["date"], state["prices"].get(c, []))
+            if e["market"] == "上市" and any(r[0] == nd for r in state["nav"].get(c, [])):
+                continue
             px_prev = price_on_or_before(state["prices"].get(c, []), nd)
             prem = round((px_prev / a["nav"] - 1) * 100, 2) if px_prev and a["nav"] and px_prev != e["close"] else None
             put_series(state["nav"], c, [nd, a["nav"], prem])
-    for c in sorted(codesL):
-        nav_chart(c, 12, state["nav"])
+    # same-day NAV: ask TWSE one ETF at a time, only for listed ETFs that don't have it yet
+    need = [c for c in sorted(codesL) if not any(r[0] == day for r in state["nav"].get(c, []))]
+    print("listed NAV: per-ETF fetch for", len(need), "of", len(codesL), "missing", day)
+    for c in need:
+        nav_chart(c, 12, state["nav"], gap=1.0, timeout=20, tries=2)
     src_insti_today(day, state["insti"], codes)
     src_divs(state["divs"], codes, years_back=6 if do_backfill or not state["meta"].get("div_bf2") else 0)
     state["meta"]["div_bf2"] = 1
